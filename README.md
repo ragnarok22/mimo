@@ -35,6 +35,7 @@ The firmware targets the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with ESP-IDF 
 
 | Command | Purpose |
 | --- | --- |
+| `make help` | List commands with examples for USB and Wi-Fi |
 | `make setup` | Install development dependencies and initialize secrets |
 | `make dev` | Build and run the offline native simulator |
 | `make dev-voice` | Run the native simulator with a microphone and Home Assistant Assist |
@@ -48,6 +49,7 @@ The firmware targets the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with ESP-IDF 
 | `make test` | Run C++ logic and transition tests |
 | `make smoke` | Exercise real SDL input, LVGL rendering and preference restoration |
 | `make lint` | Check formatting, C++ syntax and both ESPHome configurations |
+| `make format` | Format C++ sources with clang-format |
 | `make clean` | Remove build outputs |
 
 [Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md)

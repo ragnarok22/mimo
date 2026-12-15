@@ -5,44 +5,44 @@ SOURCES := $(wildcard components/mimo/*.h simulator/*.h tests/*.cpp tests/*.h)
 PORT ?= $(firstword $(wildcard /dev/cu.usbmodem* /dev/ttyACM*))
 HOST ?= mimo.local
 
-.PHONY: setup dev dev-voice voice-check test-voice simulator build flash ota logs test smoke lint format clean
+.PHONY: setup dev dev-voice voice-check test-voice simulator build flash ota logs test smoke lint format clean help
 
-setup:
+setup: ## Install development dependencies and initialize local secrets
 	@command -v uv >/dev/null || brew install uv
 	@command -v sdl2-config >/dev/null || brew install sdl2
 	uv sync --locked
 	@uv run --locked python scripts/init-secrets.py
 
-dev:
+dev: ## Build and run the offline simulator
 	$(ESPHOME) run simulator.yaml
 
-dev-voice: simulator
+dev-voice: simulator ## Run the simulator with a microphone and Home Assistant Assist
 	uv run --locked --group voice python -m voice .esphome/build/mimo-simulator/.pioenvs/mimo-simulator/program
 
-voice-check:
+voice-check: ## List Assist pipelines and voice services without using the microphone
 	uv run --locked --group voice python -m voice --check
 
-test-voice:
+test-voice: ## Test Assist with a local server and virtual audio devices
 	$(ESPHOME) compile smoke.yaml
 	uv run --locked --group voice python -m unittest discover -s tests -p 'test_voice*.py' -v
 
-simulator:
+simulator: ## Compile the simulator without launching it
 	$(ESPHOME) compile simulator.yaml
 
-build:
+build: ## Build factory and OTA firmware
 	$(ESPHOME) compile device.yaml
 
-flash: build
+flash: build ## Build and flash over USB (PORT=...)
 	@test -n "$(PORT)" || (echo "Connect USB or set PORT=/dev/cu.usbmodem…"; exit 1)
 	$(ESPHOME) upload device.yaml --device "$(PORT)"
 
-ota: build
+ota: build ## Build and update over Wi-Fi (HOST=...)
 	$(ESPHOME) upload device.yaml --device "$(HOST)"
 
-logs:
+logs: ## Open USB or network logs (PORT takes precedence over HOST)
 	$(ESPHOME) logs device.yaml --device "$(or $(PORT),$(HOST))"
 
-test:
+test: ## Run C++ logic and state transition tests
 	@mkdir -p .build
 	$(CXX) $(CXXFLAGS) tests/mimo-test.cpp -o .build/mimo-test
 	.build/mimo-test
@@ -50,19 +50,24 @@ test:
 smoke: export SDL_VIDEODRIVER := dummy
 smoke: export ESPHOME_PREFDIR := $(CURDIR)/.build/smoke
 smoke: export ESPHOME_SNAPSHOT_DIR := $(CURDIR)/.build/smoke
-smoke:
+smoke: ## Check simulator input, rendering and settings persistence
 	rm -rf .build/smoke
 	$(ESPHOME) run smoke.yaml
 	MIMO_VERIFY_SETTINGS=1 .esphome/build/mimo-check/.pioenvs/mimo-check/program
 
-lint:
+lint: ## Check formatting, C++ syntax and ESPHome configurations
 	$(FORMAT) --dry-run --Werror $(SOURCES)
 	$(CXX) $(CXXFLAGS) -fsyntax-only tests/mimo-test.cpp
 	@mkdir -p .build
 	$(ESPHOME) config simulator.yaml device.yaml >.build/config.log || (cat .build/config.log; exit 1)
 
-format:
+format: ## Format C++ sources with clang-format
 	$(FORMAT) -i $(SOURCES)
 
-clean:
+clean: ## Remove build outputs
 	rm -rf .build .esphome/build
+
+help: ## Show this help
+	@printf 'Usage: make <target> [PORT=...] [HOST=...]\n\n'
+	@awk -F ':.*## ' '/^[a-z-]+:.*## / {printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
+	@printf '\nExamples:\n  make flash PORT=/dev/cu.usbmodem101\n  make logs PORT= HOST=mimo.local\n'
