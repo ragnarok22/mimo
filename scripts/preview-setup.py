@@ -2,6 +2,7 @@
 
 import json
 import os
+import runpy
 import socket
 import subprocess
 import sys
@@ -10,7 +11,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 
-PAGE = Path("factory/components/captive_portal/index.html").read_bytes()
+# Load just the page builder, without registering the ESPHome component.
+PORTAL = Path(__file__).resolve().parents[1] / "factory/components/captive_portal"
+PAGE = runpy.run_path(PORTAL / "page.py")["render_page"]().encode("utf-8")
 NETWORKS = [
     {"ssid": "Coconut Club", "signal": -38, "locked": True},
     {"ssid": "Studio", "signal": -58, "locked": True},
