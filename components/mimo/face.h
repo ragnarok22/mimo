@@ -5,12 +5,10 @@
 
 namespace mimo {
 
-inline void draw_face(const Paint& p, const Animation& animation) {
+inline void draw_face(const Paint& p, const Animation& animation, lv_color_t top, lv_color_t base) {
   const auto& f = animation.frame;
   const int cx = 233 + std::lround(f.x);
   const int cy = 196 + std::lround(f.y);
-  const auto top = lv_color_mix(lv_color_hex(0xffbe91), lv_color_hex(0x9ffff3), f.warmth * 255);
-  const auto base = lv_color_mix(lv_color_hex(0xff4260), lv_color_hex(0x1cdbfa), f.warmth * 255);
   const auto ink = lv_color_mix(top, base, 150);
   const int opacity = std::lround(255 * f.light);
   for (int side : {-1, 1}) {

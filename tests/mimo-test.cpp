@@ -1,4 +1,5 @@
 #include "mimo/animation.h"
+#include "mimo/appearance.h"
 #include "mimo/gesture.h"
 #include "mimo/onboarding.h"
 #include "mimo/settings.h"
@@ -160,6 +161,14 @@ static void simulation() {
   for (int t = 500; t < 1000; t += 16)
     face.update(State::Speaking, t, 1, 0);
   assert(face.frame.open < 1);
+
+  Appearance style;
+  assert(style.valid() && style.hue() == 178);
+  style.selected = 5;
+  assert(!style.valid());
+  style.selected = 0;
+  style.theme = static_cast<Theme>(3);
+  assert(!style.valid());
 
   Settings settings;
   settings.timeout = 255;

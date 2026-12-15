@@ -28,13 +28,13 @@ public:
   }
 
   void pill(int x, int y, int w, int h, lv_color_t color, int opacity = 255, int glow = 0,
-            const lv_color_t* bottom = nullptr) const {
+            const lv_color_t* bottom = nullptr, int radius = LV_RADIUS_CIRCLE) const {
     if (w <= 0 || h <= 0 || opacity <= 0)
       return;
     lv_area_t area = {x + offset_ - w / 2, y - h / 2, x + offset_ + (w - 1) / 2, y + (h - 1) / 2};
     lv_draw_rect_dsc_t rect;
     lv_draw_rect_dsc_init(&rect);
-    rect.radius = LV_RADIUS_CIRCLE;
+    rect.radius = radius;
     rect.bg_color = color;
     rect.bg_opa = opacity;
     if (bottom) {

@@ -129,7 +129,7 @@ public:
     dots = fade(start_dots_, state == State::Thinking);
     cross = fade(start_cross_, state == State::Error);
     sealed = fade(start_sealed_, state == State::Muted);
-    wave = std::fmod(wave + dt * 0.0055f, 6.2831853f);
+    wave = std::fmod(wave + dt * 0.0055f * motion, 6.2831853f);
     intensity = motion;
 
     // Skip identical pixel frames.
@@ -141,6 +141,8 @@ public:
     return frame != previous || (motion > 0 && dots > 0) || dots != old_dots ||
            cross != old_cross || sealed != old_sealed;
   }
+
+  int drift() const { return std::lround(8 * std::sin(wave) * intensity); }
 
   Expression frame{12, 12, 0, 0, 25, 12, 0, 0, 0};
   float dots = 0, cross = 0, sealed = 0, wave = 0, intensity = 0;

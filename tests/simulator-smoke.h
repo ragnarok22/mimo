@@ -287,6 +287,9 @@ inline void run(esphome::sdl::Sdl* display) {
     check(settings.volume > 80 && settings.brightness < 60 && settings.motion < 50 &&
               settings.timeout == 3 && settings.muted && app.state() == State::Muted,
           "restore settings and boot muted");
+    check(app.style().theme == Theme::Pixy && app.style().selected == 3 &&
+              app.style().hues[3] < 100,
+          "restore theme and custom hue");
     ESP_LOGI("smoke", "Restart check passed");
     std::exit(0);
   }
@@ -404,26 +407,81 @@ inline void run(esphome::sdl::Sdl* display) {
         case 106:
           mouse(SDL_MOUSEBUTTONUP, 213, 281);
           break;
-        case 107:
-          mouse(SDL_MOUSEBUTTONDOWN, 312, 340);
-          break;
-        case 108:
-          mouse(SDL_MOUSEBUTTONUP, 312, 340);
-          break;
-        case 109:
-          mouse(SDL_MOUSEBUTTONDOWN, 154, 340);
-          break;
-        case 110:
-          mouse(SDL_MOUSEBUTTONUP, 154, 340);
+        case 111:
+          check(app.page() == Page::Style, "open style");
+          capture("style");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 126);
           break;
         case 112:
+          mouse(SDL_MOUSEBUTTONUP, 233, 126);
+          break;
+        case 113:
+          mouse(SDL_MOUSEBUTTONDOWN, 213, 326);
+          break;
+        case 114:
+          mouse(SDL_MOUSEBUTTONUP, 213, 326);
+          break;
+        case 115:
+          check(app.style().theme == Theme::Kodor && app.settings().motion < 50, "orb and motion");
+          app.preview(State::Listening);
+          break;
+        case 121:
+          capture("kodor");
+          app.preview(State::Idle);
+          app.navigate(Page::Style);
+          break;
+        case 125:
+          mouse(SDL_MOUSEBUTTONDOWN, 341, 126);
+          break;
+        case 126:
+          mouse(SDL_MOUSEBUTTONUP, 341, 126);
+          break;
+        case 127:
+          mouse(SDL_MOUSEBUTTONDOWN, 297, 191);
+          break;
+        case 128:
+          mouse(SDL_MOUSEBUTTONUP, 297, 191);
+          break;
+        case 129:
+          mouse(SDL_MOUSEBUTTONDOWN, 340, 246);
+          break;
+        case 130:
+          mouse(SDL_MOUSEMOTION, 168, 246);
+          break;
+        case 131:
+          mouse(SDL_MOUSEBUTTONUP, 168, 246);
+          break;
+        case 132:
+          check(app.style().theme == Theme::Pixy && app.style().selected == 3 &&
+                    app.style().hues[3] < 100 && app.style().hues[0] == 127,
+                "independent hue");
+          capture("custom");
+          app.navigate(Page::Face);
+          break;
+        case 136:
+          capture("pixy");
+          app.navigate(Page::Settings);
+          break;
+        case 141:
+          mouse(SDL_MOUSEBUTTONDOWN, 312, 340);
+          break;
+        case 142:
+          mouse(SDL_MOUSEBUTTONUP, 312, 340);
+          break;
+        case 143:
+          mouse(SDL_MOUSEBUTTONDOWN, 154, 340);
+          break;
+        case 144:
+          mouse(SDL_MOUSEBUTTONUP, 154, 340);
+          break;
+        case 146:
           check(app.state() == State::Muted, "microphone toggle");
           mouse(SDL_MOUSEBUTTONDOWN, 347, 65);
           break;
-        case 113:
+        case 147:
           mouse(SDL_MOUSEBUTTONUP, 347, 65);
           break;
-        case 115:
+        case 149:
           check(app.language() == Language::Spanish, "change display language");
           capture("settings-es");
           app.enable_wake_control(false);
@@ -431,7 +489,7 @@ inline void run(esphome::sdl::Sdl* display) {
           app.set_tailnet_ip("100.100.20.42");
           app.navigate(Page::Info);
           break;
-        case 120:
+        case 154:
           check(std::string_view(app.device_label()) == "Tailscale 100.100.20.42",
                 "show the tailnet address");
           capture("tailscale");

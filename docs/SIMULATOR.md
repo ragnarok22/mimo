@@ -8,7 +8,7 @@
 | Click during a turn / Space | Cancel listening, thinking or speech |
 | Click while sleeping | Wake only |
 | Drag left on the face | Open settings |
-| Drag right off a slider track | Return to the face from either settings page |
+| Drag right off a slider track | Return to the face from any settings page |
 | Tab / Escape | Toggle settings / return to the face |
 | F12 | Save a BMP to `.esphome/snapshots/mimo-simulator/` |
 | Close the window | Quit |
@@ -29,7 +29,7 @@ The number row cancels the timed turn and previews the chosen state. Booting and
 
 - Tap **ES** to use Spanish or **EN** to return to English. The same control is available on the QR screen in `make dev-setup`. The display keeps this preference separately from audio, brightness and animation. Choose the language for spoken requests in Home Assistant.
 
-- Tap or drag the volume, brightness or animation tracks. Brightness has a 10% minimum. Animation scales idle and speech movement.
+- Tap or drag the volume and brightness tracks. Open **Face & color** for the Mimo face, the Kodor orb or Pixy pixel art. Tap one of five independent swatches and drag the spectrum to change its hue. **Motion** controls all three themes. At zero Mimo still communicates state changes. Swipe right to see the result. Brightness has a 10% minimum. Animation scales idle and speech movement.
 - Tap the microphone button to toggle mute. Tap the moon to cycle through 30 seconds, 1 minute, 5 minutes, 15 minutes and never.
 - Tap the connection row to view device and provider details. With `make dev` the connection is simulated. With `make dev-voice` this indicator tracks the authenticated WebSocket. Use the back chevron to go up one level.
 - To swipe home, start on a label or at the edge of the circle. A drag beginning on a slider belongs to that slider.

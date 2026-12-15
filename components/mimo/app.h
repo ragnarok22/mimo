@@ -2,10 +2,10 @@
 
 #include "esphome/core/helpers.h"
 #include "esphome/core/preferences.h"
-#include "face.h"
 #include "gesture.h"
 #include "settings-view.h"
 #include "setup-view.h"
+#include "themes.h"
 #include "voice-driver.h"
 #include <string>
 #include <string_view>
@@ -26,6 +26,10 @@ public:
     if (!pref_.load(&settings_) || !settings_.valid())
       settings_ = Settings{};
     saved_ = settings_;
+    style_pref_ = esphome::global_preferences->make_preference<Appearance>(0x4D494D04);
+    if (!style_pref_.load(&style_) || !style_.valid())
+      style_ = {};
+    saved_style_ = style_;
     // Keep the original five-byte settings record valid across upgrades.
     language_pref_ = esphome::global_preferences->make_preference<uint8_t>(0x4D494D03);
     uint8_t language = 0;
@@ -151,6 +155,7 @@ public:
   State state() const { return assistant_.state(); }
   Page page() const { return page_; }
   Language language() const { return locale_.language; }
+  const Appearance& style() const { return style_; }
   const Settings& settings() const { return settings_; }
 
   void preview(State state) {
@@ -174,6 +179,8 @@ public:
     touch_.down = false;
     dragging_ = -1;
     page_ = page;
+    if (page == Page::Style || page == Page::Info)
+      detail_ = page;
     slide_start_ = lv_tick_get();
     slide_from_ = offset_;
     save();
@@ -281,6 +288,12 @@ private:
   }
 
   void save() {
+    if (saved_style_ != style_) {
+      if (style_pref_.save(&style_) && esphome::global_preferences->sync())
+        saved_style_ = style_;
+      else
+        ESP_LOGW("mimo", "Could not save appearance");
+    }
     if (saved_ == settings_)
       return;
     if (pref_.save(&settings_) && esphome::global_preferences->sync())
@@ -289,7 +302,10 @@ private:
       ESP_LOGW("mimo", "Could not persist settings");
   }
 
-  int destination() const { return 466 * static_cast<int>(page_); }
+  static int position(Page page) {
+    return page == Page::Face ? 0 : page == Page::Settings ? 466 : 932;
+  }
+  int destination() const { return position(page_); }
 
   void frame() {
     const auto now = lv_tick_get();
@@ -325,9 +341,12 @@ private:
       const float t = std::min(1.0f, (now - slide_start_) / 265.0f);
       offset_ = slide_from_ + std::lround((destination() - slide_from_) * t * t * (3 - 2 * t));
       lv_obj_invalidate(surface_);
-    } else if (page_ == Page::Face && changed) {
+    } else if (page_ == Page::Face &&
+               (changed || (style_.theme == Theme::Kodor && settings_.motion &&
+                            orb_drift_ != animation_.drift()))) {
+      orb_drift_ = animation_.drift();
       // Keep the QSPI bus free outside the animated region.
-      constexpr lv_area_t face_area{60, 80, 405, 345};
+      constexpr lv_area_t face_area{56, 60, 409, 378};
       lv_obj_invalidate_area(surface_, &face_area);
     }
   }
@@ -343,13 +362,17 @@ private:
     }
     if (offset_ < 466) {
       const Paint face(layer, -offset_);
-      draw_face(face, animation_);
+      draw_theme(face, animation_, style_);
       if (watching())
-        face.pill(233, 330, 10, 10, lv_color_hex(0xffac70));
+        face.pill(233, 370, 10, 10, lv_color_hex(0xffac70));
     }
-    for (Page page : {Page::Settings, Page::Info}) {
-      const int dx = static_cast<int>(page) * 466 - offset_;
-      if (std::abs(dx) < 466)
+    for (Page page : {Page::Settings, detail_}) {
+      const int dx = position(page) - offset_;
+      if (std::abs(dx) >= 466)
+        continue;
+      if (page == Page::Style)
+        StyleView::draw(Paint(layer, dx), style_, settings_, locale_);
+      else
         SettingsView::draw(Paint(layer, dx), page, settings_, assistant_.online(), device_label(),
                            provider, dragging_, on_reset != nullptr, wake_available_, wake_enabled_,
                            locale_);
@@ -357,8 +380,14 @@ private:
   }
 
   void adjust(int x) {
-    SettingsView::adjust(settings_, dragging_, x);
-    apply();
+    if (dragging_ == 3) {
+      style_.hues[style_.selected] =
+          std::clamp((x - StyleView::left) * 255 / (StyleView::right - StyleView::left), 0, 255);
+    } else {
+      SettingsView::adjust(settings_, dragging_, x);
+      if (dragging_ != 2)
+        apply();
+    }
     lv_obj_invalidate(surface_);
   }
 
@@ -410,8 +439,9 @@ private:
       if (offset_ != destination())
         return;
       touch_.press(point.x, point.y, now);
-      if (touch_.down && page_ == Page::Settings) {
-        dragging_ = SettingsView::slider_at(point.x, point.y);
+      if (touch_.down && (page_ == Page::Settings || page_ == Page::Style)) {
+        dragging_ = page_ == Page::Style ? StyleView::slider_at(point.x, point.y)
+                                         : SettingsView::slider_at(point.x, point.y);
         if (dragging_ >= 0)
           adjust(point.x);
       }
@@ -442,7 +472,12 @@ private:
   }
 
   void settings_tap(int x, int y) {
-    if (page_ == Page::Info) {
+    if (page_ == Page::Style) {
+      if (x < 165 && y < 99)
+        navigate(Page::Settings);
+      else
+        StyleView::select(style_, x, y);
+    } else if (page_ == Page::Info) {
       if (wake_available_ && y >= 226 && y <= 280 && x >= 82 && x <= 384)
         toggle_wake();
       else if (on_reset && y >= 330 && y <= 400 && x >= 140 && x <= 326 && !assistant_.active())
@@ -453,6 +488,8 @@ private:
       toggle_language();
     } else if (x < 165 && y < 96) {
       navigate(Page::Face);
+    } else if (y >= 238 && y <= 298 && x >= 76 && x <= 390) {
+      navigate(Page::Style);
     } else if (y >= 308 && y <= 372 && x >= 80 && x <= 386) {
       if (x < 233) {
         settings_.muted = !settings_.muted;
@@ -480,13 +517,16 @@ private:
   bool wake_available_ = false, wake_enabled_ = false, persist_wake_ = false;
   Animation animation_;
   float amplitude_ = -1;
+  Appearance style_, saved_style_;
+  int orb_drift_ = 0;
+  esphome::ESPPreferenceObject style_pref_;
   Settings settings_, saved_;
   esphome::ESPPreferenceObject pref_;
   Touch touch_;
   int dragging_ = -1, previous_x_ = 0;
   bool indicator_ = false, sleeping_ = false;
   lv_obj_t* surface_ = nullptr;
-  Page page_ = Page::Face;
+  Page page_ = Page::Face, detail_ = Page::Info;
   int offset_ = 0, slide_from_ = 0;
   uint32_t slide_start_ = 0;
 };
