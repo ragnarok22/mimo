@@ -42,9 +42,11 @@ ESPHome stores desktop preferences at `~/.esphome/prefs/mimo-simulator.prefs`. F
 4. Enter the root URL of your Home Assistant (for example, `http://homeassistant.local:8123`) and paste the token into the hidden prompt. Input stays local to this launch. Use HTTPS with a trusted certificate when possible. Plain HTTP exposes credentials and audio to anyone who can intercept that traffic. Only use it on a trusted LAN.
 5. Wait for **Connected**. Tap the face or press **Space** and allow microphone access when macOS asks. Say “¿Qué hora es?” and pause. If granting permission takes a while, start another turn.
 
+Press **W** in live voice mode to toggle [server-side wake detection](WAKE-WORD.md). This streams audio even while the face sleeps. The live simulator starts with wake detection off on every launch.
+
 The window shares settings with the offline simulator. Tap again or press **Space** on the face to cancel. Muting from settings also stops the current turn. Cancelling playback cannot undo a command that Home Assistant already executed. The number keys are disabled in live mode. The first tap while asleep only wakes Mimo.
 
-The default input opens after Assist starts a turn and closes at the end of speech, on cancellation, on disconnect or after 20 seconds. Mimo sends microphone audio to the configured Home Assistant, whose providers may use cloud services. The desktop client keeps audio in memory and does not log transcripts or persist recordings. Playback follows the volume slider. Mimo waits for the complete TTS response before playback and animates the mouth from its samples. The speaker can remain silent for actions with no spoken response.
+In push-to-talk mode the default input opens after Assist starts a turn and closes at the end of speech, on cancellation, on disconnect or after 20 seconds. Mimo sends microphone audio to the configured Home Assistant, whose providers may use cloud services. The desktop client keeps audio in memory and does not log transcripts or persist recordings. Playback follows the volume slider. Mimo waits for the complete TTS response before playback and animates the mouth from its samples. The speaker can remain silent for actions with no spoken response.
 
 ### Optional local settings
 

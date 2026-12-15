@@ -6,6 +6,7 @@
 #include "gesture.h"
 #include "settings-view.h"
 #include "setup-view.h"
+#include "voice-driver.h"
 
 namespace mimo {
 
@@ -86,11 +87,43 @@ public:
     if (surface_)
       lv_obj_invalidate(surface_);
   }
-  void listening() { assistant_.progress(State::Listening, lv_tick_get()); }
+  void enable_wake_control(bool persist) {
+    wake_available_ = true;
+    persist_wake_ = persist;
+    if (persist) {
+      wake_pref_ = esphome::global_preferences->make_preference<uint8_t>(0x4D494D02);
+      uint8_t stored = 0;
+      wake_enabled_ = wake_pref_.load(&stored) && stored == 1;
+    }
+  }
+  bool watching() const { return assistant_.watching(); }
+  bool wake_enabled() const { return wake_enabled_; }
+  void toggle_wake() {
+    if (wake_available_ && !setup_.active())
+      set_wake(!wake_enabled_);
+  }
+  void listening() {
+    if (watching()) {
+      assistant_.detected(lv_tick_get());
+      navigate(Page::Face);
+    } else {
+      assistant_.progress(State::Listening, lv_tick_get());
+    }
+  }
   void thinking() { assistant_.progress(State::Thinking, lv_tick_get()); }
   void speaking() { assistant_.progress(State::Speaking, lv_tick_get()); }
-  void finished() { assistant_.progress(State::Idle, lv_tick_get()); }
-  void failed() { assistant_.progress(State::Error, lv_tick_get()); }
+  void finished() {
+    assistant_.stop_watch(lv_tick_get());
+    assistant_.progress(State::Idle, lv_tick_get());
+  }
+  void failed() {
+    if (watching()) {
+      set_wake(false);
+      ESP_LOGW("mimo", "Wake word disabled. Check the Assist pipeline.");
+      return;
+    }
+    assistant_.progress(State::Error, lv_tick_get());
+  }
   void set_amplitude(float level) { amplitude_ = std::clamp(level, 0.0f, 1.0f); }
   bool is_speaking() const { return assistant_.state() == State::Speaking; }
   State state() const { return assistant_.state(); }
@@ -124,7 +157,21 @@ public:
   }
 
 private:
+  void set_wake(bool enabled) {
+    wake_enabled_ = enabled;
+    if (!enabled)
+      dispatch(assistant_.stop_watch(lv_tick_get()));
+    if (persist_wake_) {
+      const uint8_t value = enabled;
+      if (!wake_pref_.save(&value) || !esphome::global_preferences->sync())
+        ESP_LOGW("mimo", "Could not save wake preference");
+    }
+    lv_obj_invalidate(surface_);
+  }
+
   void setup_changed() {
+    if (setup_.active())
+      dispatch(assistant_.stop_watch(lv_tick_get()));
     touch_.down = false;
     reset_hold_ = false;
     assistant_.activity(lv_tick_get());
@@ -224,6 +271,7 @@ private:
       }
       return;
     }
+    dispatch(assistant_.watch(wake_enabled_, now));
     if (sleeping_ != (state() == State::Sleeping)) {
       if (state() == State::Sleeping && page_ != Page::Face) {
         page_ = Page::Face;
@@ -236,6 +284,10 @@ private:
       amplitude_ = -1;
     const float level = amplitude_ < 0 ? 0.45f + 0.32f * std::sin(now * 0.012f) : amplitude_;
     const bool changed = animation_.update(state(), now, settings_.motion * 0.01f, level);
+    if (watching() != indicator_) {
+      indicator_ = watching();
+      lv_obj_invalidate(surface_);
+    }
     if (offset_ != destination()) {
       const float t = std::min(1.0f, (now - slide_start_) / 265.0f);
       offset_ = slide_from_ + std::lround((destination() - slide_from_) * t * t * (3 - 2 * t));
@@ -256,13 +308,17 @@ private:
                              4, lv_color_hex(0xff9980));
       return;
     }
-    if (offset_ < 466)
-      draw_face(Paint(layer, -offset_), animation_);
+    if (offset_ < 466) {
+      const Paint face(layer, -offset_);
+      draw_face(face, animation_);
+      if (watching())
+        face.pill(233, 330, 10, 10, lv_color_hex(0xffac70));
+    }
     for (Page page : {Page::Settings, Page::Info}) {
       const int dx = static_cast<int>(page) * 466 - offset_;
       if (std::abs(dx) < 466)
         SettingsView::draw(Paint(layer, dx), page, settings_, assistant_.online(), device, provider,
-                           dragging_, on_reset != nullptr);
+                           dragging_, on_reset != nullptr, wake_available_, wake_enabled_);
     }
   }
 
@@ -353,7 +409,9 @@ private:
 
   void settings_tap(int x, int y) {
     if (page_ == Page::Info) {
-      if (on_reset && y >= 330 && y <= 400 && x >= 140 && x <= 326 && !assistant_.active())
+      if (wake_available_ && y >= 226 && y <= 280 && x >= 82 && x <= 384)
+        toggle_wake();
+      else if (on_reset && y >= 330 && y <= 400 && x >= 140 && x <= 326 && !assistant_.active())
         confirm_reset();
       else if ((x < 165 && y < 99) || (y >= 330 && y <= 400 && x >= 140 && x <= 326))
         navigate(Page::Settings);
@@ -379,13 +437,15 @@ private:
   bool reset_hold_ = false;
   uint32_t reset_since_ = 0, setup_frame_ = 0;
   Assistant assistant_;
+  esphome::ESPPreferenceObject wake_pref_;
+  bool wake_available_ = false, wake_enabled_ = false, persist_wake_ = false;
   Animation animation_;
   float amplitude_ = -1;
   Settings settings_, saved_;
   esphome::ESPPreferenceObject pref_;
   Touch touch_;
   int dragging_ = -1, previous_x_ = 0;
-  bool sleeping_ = false;
+  bool indicator_ = false, sleeping_ = false;
   lv_obj_t* surface_ = nullptr;
   Page page_ = Page::Face;
   int offset_ = 0, slide_from_ = 0;

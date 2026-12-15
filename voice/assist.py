@@ -15,6 +15,13 @@ from .audio import SAMPLE_RATE
 LOG = logging.getLogger("mimo")
 MAX_AUDIO = 16 * 1024 * 1024
 CAPTURE_TIMEOUT = 20
+WAKE_TIMEOUT = 300
+QUIET_END = {
+    "wake-word-timeout",
+    "wake_word_detection_aborted",
+    "no_wake_word",
+    "timeout",
+}
 
 
 class VoiceError(Exception):
@@ -78,6 +85,11 @@ def pipeline_error(data):
     code = data.get("code", "")
     if not isinstance(code, str) or not re.fullmatch(r"[a-z0-9_-]{1,64}", code):
         code = "unknown"
+    if code in {"wake-engine-missing", "wake-provider-missing"}:
+        return VoiceError(
+            f"Assist failed ({code}). Select a wake word provider in Home Assistant "
+            "and run 'make voice-check'. Push-to-talk is still available."
+        )
     if code == "validation-error":
         # HA rejects an incomplete pipeline before opening the audio stream.
         # Match known reasons without logging arbitrary server text or transcripts.
@@ -137,7 +149,14 @@ async def list_pipelines(config):
             ):
                 raise VoiceError("Unexpected Assist pipeline list.")
             return result["preferred_pipeline"], pipelines
-    except (aiohttp.ClientError, OSError, ValueError, TypeError, AttributeError, KeyError) as exc:
+    except (
+        aiohttp.ClientError,
+        OSError,
+        ValueError,
+        TypeError,
+        AttributeError,
+        KeyError,
+    ) as exc:
         raise VoiceError(f"Cannot inspect Assist pipelines ({type(exc).__name__}).") from None
 
 
@@ -159,7 +178,13 @@ class Assist:
                 async with connection(self.config) as (self.session, ws):
                     delay = 1
                     await self._receive(ws)
-            except (aiohttp.ClientError, OSError, ValueError, TypeError, TimeoutError) as exc:
+            except (
+                aiohttp.ClientError,
+                OSError,
+                ValueError,
+                TypeError,
+                TimeoutError,
+            ) as exc:
                 LOG.warning("Home Assistant connection failed (%s).", type(exc).__name__)
             LOG.warning("Disconnected. Retrying in %ss.", delay)
             await asyncio.sleep(delay)
@@ -168,7 +193,7 @@ class Assist:
     async def _receive(self, ws):
         self.ws = ws
         self.emit("+")
-        LOG.info("Connected to Assist. Tap the face or press Space to speak.")
+        LOG.info("Connected. Space to speak. W streams microphone audio to HA for wake detection.")
         try:
             async for frame in ws:
                 if frame.type != aiohttp.WSMsgType.TEXT:
@@ -199,7 +224,7 @@ class Assist:
                 op, turn, value = await reader.readexactly(3)
             except (asyncio.IncompleteReadError, ConnectionError):
                 return
-            if op == ord("S"):
+            if op in (ord("S"), ord("W")):
                 await self.stop()
                 if not self.ws or self.ws.closed:
                     self.emit("-")
@@ -208,21 +233,26 @@ class Assist:
                 self.turn = turn
                 self.run_id += 2  # Reserve the next id for unsubscribe_events.
                 self.events = asyncio.Queue(maxsize=128)
-                self.task = asyncio.create_task(self._turn(self.ws, self.run_id, turn, self.events))
+                self.task = asyncio.create_task(
+                    self._turn(self.ws, self.run_id, turn, self.events, op == ord("W"))
+                )
             elif op == ord("X") and self.turn == turn:
                 await self.stop()
             elif op == ord("V"):
                 self.audio.volume(value)
 
-    async def _turn(self, ws, run_id, turn, events):
+    async def _turn(self, ws, run_id, turn, events, wake):
+        timeout = 60 + (WAKE_TIMEOUT if wake else 0)
         request = {
             "id": run_id,
             "type": "assist_pipeline/run",
-            "start_stage": "stt",
+            "start_stage": "wake_word" if wake else "stt",
             "end_stage": "tts",
             "input": {"sample_rate": SAMPLE_RATE},
-            "timeout": 60,
+            "timeout": timeout,
         }
+        if wake:
+            request["input"].update(timeout=WAKE_TIMEOUT, audio_seconds_to_buffer=1)
         if self.config.pipeline:
             request["pipeline"] = self.config.pipeline
 
@@ -232,9 +262,9 @@ class Assist:
 
         rejected = False
         try:
-            async with asyncio.timeout(65):
+            async with asyncio.timeout(timeout + 5):
                 await ws.send_json(request)
-                path = await self._pipeline(ws, turn, events)
+                path = await self._pipeline(ws, turn, events, wake)
             if path:
                 data = await download(self.session, self.config.url, path)
                 async with asyncio.timeout(180):
@@ -267,10 +297,14 @@ class Assist:
                 with contextlib.suppress(aiohttp.ClientError, OSError, TimeoutError):
                     async with asyncio.timeout(1):
                         await ws.send_json(
-                            {"id": run_id + 1, "type": "unsubscribe_events", "subscription": run_id}
+                            {
+                                "id": run_id + 1,
+                                "type": "unsubscribe_events",
+                                "subscription": run_id,
+                            }
                         )
 
-    async def _pipeline(self, ws, turn, events):
+    async def _pipeline(self, ws, turn, events, waiting):
         """Order PCM and HA events together. A cancelled turn owns its own queue."""
         handler = None
         path = None
@@ -296,14 +330,37 @@ class Assist:
                     kind = event["type"]
                     data = event.get("data") or {}
                     if kind == "error":
+                        if waiting and data.get("code") in QUIET_END:
+                            return None
                         raise pipeline_error(data)
                     if kind == "run-start" and handler is None:
                         handler = bytes([data["runner_data"]["stt_binary_handler_id"]])
+                        if not waiting:
+                            capture_deadline.reschedule(
+                                asyncio.get_running_loop().time() + CAPTURE_TIMEOUT
+                            )
+                        mic.enter_context(self.audio.capture(enqueue))
+                    # HA can finish the wake stage without a detection. An empty
+                    # wake_word_output must not wake the UI or start a new run.
+                    if (
+                        waiting
+                        and handler
+                        and (
+                            (kind == "wake_word-end" and data.get("wake_word_output"))
+                            or kind == "stt-start"
+                        )
+                    ):
+                        waiting = False
                         capture_deadline.reschedule(
                             asyncio.get_running_loop().time() + CAPTURE_TIMEOUT
                         )
-                        mic.enter_context(self.audio.capture(enqueue))
-                    if handler and kind in ("stt-vad-end", "stt-end", "intent-start", "tts-start"):
+                        self.emit("L", turn)
+                    if handler and kind in (
+                        "stt-vad-end",
+                        "stt-end",
+                        "intent-start",
+                        "tts-start",
+                    ):
                         mic.close()
                         capture_deadline.reschedule(None)
                         if kind == "stt-vad-end":
@@ -317,6 +374,8 @@ class Assist:
                     elif kind == "tts-end":
                         path = data["tts_output"]["url"]
                     elif kind == "run-end":
+                        if waiting:
+                            return None
                         if not path and not silent_reply:
                             raise VoiceError("Assist ended before completing the request.")
                         return path

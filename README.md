@@ -25,6 +25,8 @@ After setup, run `make dev-voice`. Enter the Home Assistant base URL and a long-
 
 Tap the face or press **Space**, ask a question and pause. Tap again to interrupt. The mouth follows the returned audio. Live requests can control devices exposed to Assist. Start with a question such as “What time is it?”
 
+For hands-free use, configure a wake word in Home Assistant and press **W** in `make dev-voice`. An amber dot means the microphone is sending audio to Home Assistant while waiting. This setting starts off. See [Wake word](docs/WAKE-WORD.md) for the device controls and privacy details.
+
 See [Live desktop voice](docs/SIMULATOR.md#live-desktop-voice) for permissions, optional configuration and troubleshooting. Use `make dev` for the offline simulator.
 
 ## Set up a new Mimo

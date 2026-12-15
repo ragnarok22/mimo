@@ -35,6 +35,51 @@ inline void mouse(Uint32 type, int x, int y) {
   check(SDL_PushEvent(&event) == 1, "queue mouse input");
 }
 
+inline void run_wake(esphome::sdl::Sdl* display) {
+  lv_timer_create(
+      [](lv_timer_t* timer) {
+        static unsigned step = 0;
+        static const auto start = lv_tick_get();
+        check(lv_tick_get() - start < 14000, "wake integration timed out");
+        auto* panel = static_cast<esphome::sdl::Sdl*>(lv_timer_get_user_data(timer));
+        switch (step) {
+        case 0:
+          if (app.state() == State::Idle) {
+            check(!app.wake_enabled(), "desktop opt-in");
+            panel->process_key(SDLK_w, true);
+            app.navigate(Page::Info);
+            ++step;
+          }
+          break;
+        case 1:
+          if (lv_tick_get() - start > 750 && app.watching()) {
+            check(panel->take_snapshot("wake-word"), "wake settings");
+            ++step;
+          }
+          break;
+        case 2:
+          if (app.state() == State::Listening && app.page() == Page::Face)
+            ++step;
+          break;
+        case 3:
+          if (app.state() == State::Speaking)
+            ++step;
+          break;
+        case 4:
+          if (app.watching()) {
+            panel->process_key(SDLK_w, true);
+            check(!app.watching() && !app.wake_enabled(), "stop background microphone");
+            ++step;
+          }
+          break;
+        default:
+          if (++step > 12)
+            std::exit(0);
+        }
+      },
+      50, display);
+}
+
 // dev-voice smoke uses the real SDL front end and a local, synthetic Assist server.
 inline void run_voice(esphome::sdl::Sdl* display) {
   lv_timer_create(
@@ -218,7 +263,10 @@ inline void run(esphome::sdl::Sdl* display) {
     return;
   }
   if (std::getenv("MIMO_VOICE_FD")) {
-    run_voice(display);
+    if (std::getenv("MIMO_TEST_WAKE"))
+      run_wake(display);
+    else
+      run_voice(display);
     return;
   }
   if (std::getenv("MIMO_VERIFY_SETTINGS")) {

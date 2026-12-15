@@ -26,6 +26,7 @@ voice-check: ## List Assist pipelines and voice services without using the micro
 	uv run --locked --group voice python -m voice --check
 
 test-voice: ## Test Assist with a local server and virtual audio devices
+	@mkdir -p .build
 	$(ESPHOME) compile smoke.yaml
 	uv run --locked --group voice python -m unittest discover -s tests -p 'test_voice*.py' -v
 

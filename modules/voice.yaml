@@ -3,15 +3,10 @@ esphome:
     - priority: 210
       then:
         - lambda: |-
+            mimo::app.enable_wake_control(true);
             mimo::app.on_command = [](mimo::Command command) {
-              if (command == mimo::Command::Start) {
-                if (id(assist).is_running()) {
-                  mimo::app.failed();
-                  return;
-                }
-                id(assist).request_start(false, true);
-              } else {
-                id(assist).request_stop();
+              mimo::voice_driver.submit(command, *id(assist));
+              if (command == mimo::Command::Stop) {
                 id(output_speaker).stop();
                 id(amplifier).turn_off();
               }
@@ -50,6 +45,6 @@ interval:
   - interval: 50ms
     then:
       - lambda: |-
-          if (!id(assist).is_running()) mimo::app.finished();
+          if (mimo::voice_driver.poll(*id(assist))) mimo::app.finished();
           const bool enable = mimo::app.is_speaking();
           if (enable != id(amplifier).state) id(amplifier).control(enable);

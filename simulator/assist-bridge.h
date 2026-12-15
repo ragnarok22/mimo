@@ -22,13 +22,18 @@ public:
     setsockopt(fd_, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof(yes));
 #endif
     app.provider = "Home Assistant Assist";
+    app.enable_wake_control(false);
     return true;
   }
 
   void command(Command cmd) {
-    if (cmd == Command::Start)
-      ++turn_;
-    send_frame(cmd == Command::Start ? 'S' : 'X', app.settings().volume);
+    if (cmd == Command::Stop) {
+      send_frame('X', 0);
+      ++turn_; // Drop any events queued before cancellation.
+      return;
+    }
+    ++turn_;
+    send_frame(cmd == Command::Watch ? 'W' : 'S', app.settings().volume);
   }
 
   void volume(uint8_t value) { send_frame('V', value); }
@@ -80,6 +85,9 @@ private:
     if (turn != turn_)
       return;
     switch (op) {
+    case 'L':
+      app.listening();
+      break;
     case 'T':
       app.thinking();
       break;

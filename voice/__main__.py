@@ -56,7 +56,12 @@ async def check(config):
         # Escape terminal controls, including those in custom pipeline names.
         print(f"{json.dumps(pipeline['name'], ensure_ascii=False)}{label}")
         print(f"  pipeline = {json.dumps(pid)}")
-        for key, stage in (("stt_engine", "Speech-to-text"), ("tts_engine", "Text-to-speech")):
+        for key, stage in (
+            ("wake_word_entity", "Wake word provider"),
+            ("wake_word_id", "Wake word"),
+            ("stt_engine", "Speech-to-text"),
+            ("tts_engine", "Text-to-speech"),
+        ):
             engine = pipeline.get(key)
             print(f"  {stage}: {json.dumps(engine) if engine else 'None'}")
     if selected_pipeline is None:

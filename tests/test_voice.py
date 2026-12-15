@@ -135,6 +135,93 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
         await event(ws, rid, "tts-end", tts_output={"url": "/api/tts_proxy/test.wav"})
         await event(ws, rid, "run-end")
 
+    async def begin_watch(self):
+        run = await self.next_input("assist_pipeline/run")
+        self.assertEqual((run["start_stage"], run["end_stage"]), ("wake_word", "tts"))
+        self.assertEqual(run["input"]["sample_rate"], 16000)
+        self.assertGreater(run["timeout"], run["input"]["timeout"])
+        self.assertEqual(run["pipeline"], "es")
+        ws, rid = self.connections[-1], run["id"]
+        await ws.send_json({"type": "result", "id": rid, "success": True})
+        await event(ws, rid, "run-start", runner_data={"stt_binary_handler_id": 42})
+        await event(ws, rid, "wake_word-start")
+        self.assertEqual((await self.next_input("pcm"))[0], 42)
+        return ws, rid
+
+    async def test_wake_then_speech_in_one_run(self):
+        await self.start()
+        with patch("voice.assist.CAPTURE_TIMEOUT", 0.3):
+            self.command("W")
+            ws, rid = await self.begin_watch()
+            await asyncio.sleep(0.35)
+            self.assertTrue(self.frames.empty())
+            await event(ws, rid, "wake_word-end", wake_word_output={"wake_word_id": "test"})
+            await self.frame("L", 1)
+            await event(ws, rid, "stt-start")
+            await self.respond(ws, rid)
+            await self.frame("T", 1)
+            await self.next_input("unsubscribe_events")
+            self.assertEqual(self.run_count, 1)
+            self.assertEqual(self.audio_requests, [None])
+
+    async def test_quiet_watch_timeout_and_manual_takeover(self):
+        await self.start()
+        self.command("W")
+        ws, rid = await self.begin_watch()
+        await event(ws, rid, "wake_word-end", wake_word_output={})
+        await event(ws, rid, "error", code="wake-word-timeout")
+        await self.frame("D", 1)
+        await self.next_input("unsubscribe_events")
+        self.command("W", 2)
+        ws, rid = await self.begin_watch()
+        self.command("S", 3)
+        await self.next_input("unsubscribe_events")
+        await self.begin_turn()
+        await event(ws, rid, "stt-start")
+        self.command("X", 3)
+        await self.next_input("unsubscribe_events")
+        self.assertTrue(self.frames.empty())
+
+    async def test_missing_wake_provider(self):
+        await self.start()
+        self.command("W")
+        ws, rid = await self.begin_watch()
+        with self.assertLogs("mimo", "ERROR") as logs:
+            await event(ws, rid, "error", code="wake-engine-missing", message="PRIVATE")
+            await self.frame("E", 1)
+        self.assertIn("make voice-check", logs.output[0])
+        self.assertNotIn("PRIVATE", logs.output[0])
+
+    async def test_native_wake_rearms_then_disables(self):
+        program = ".esphome/build/mimo-check/.pioenvs/mimo-check/program"
+        with (
+            tempfile.TemporaryDirectory() as prefs,
+            patch.dict(
+                os.environ,
+                SDL_VIDEODRIVER="dummy",
+                ESPHOME_PREFDIR=prefs,
+                ESPHOME_SNAPSHOT_DIR=".build",
+                MIMO_TEST_WAKE="1",
+            ),
+        ):
+            native = asyncio.create_task(launch(program, self.config, self.audio))
+            try:
+                ws, rid = await self.begin_watch()
+                await asyncio.sleep(1)
+                await event(ws, rid, "stt-start")
+                await asyncio.sleep(0.2)
+                await self.respond(ws, rid)
+                await self.next_input("unsubscribe_events")
+                second = await self.next_input("assist_pipeline/run")
+                self.assertEqual(second["start_stage"], "wake_word")
+                unsub = await self.next_input("unsubscribe_events")
+                self.assertEqual(unsub["subscription"], second["id"])
+                self.assertEqual(await asyncio.wait_for(native, 4), 0)
+                self.assertEqual(self.run_count, 2)
+            finally:
+                native.cancel()
+                await asyncio.gather(native, return_exceptions=True)
+
     async def test_native_simulator(self):
         program = ".esphome/build/mimo-check/.pioenvs/mimo-check/program"
         with (
@@ -207,7 +294,12 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
         self.command("S")
         rid = (await self.next_input("assist_pipeline/run"))["id"]
         await self.connections[-1].send_json(
-            {"type": "result", "id": rid, "success": False, "error": {"code": "pipeline-not-found"}}
+            {
+                "type": "result",
+                "id": rid,
+                "success": False,
+                "error": {"code": "pipeline-not-found"},
+            }
         )
         await self.frame("E", 1)
         self.command("S", 2)
@@ -269,10 +361,17 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
                     "result": {
                         "preferred_pipeline": "en",
                         "pipelines": [
-                            {"id": "en", "name": "English", "stt_engine": None, "tts_engine": None},
+                            {
+                                "id": "en",
+                                "name": "English",
+                                "stt_engine": None,
+                                "tts_engine": None,
+                            },
                             {
                                 "id": "es",
                                 "name": "Español",
+                                "wake_word_entity": "wake_word.lab",
+                                "wake_word_id": "hey_jarvis",
                                 "stt_engine": "stt.whisper",
                                 "tts_engine": "tts.piper",
                                 "private": "PRIVATE",
@@ -293,6 +392,8 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('"Español" [selected]', override)
         self.assertIn('"English" [preferred]', override)
         self.assertIn('pipeline = "es"', override)
+        self.assertIn("wake_word.lab", override)
+        self.assertIn("hey_jarvis", override)
         self.assertIn("stt.whisper", override)
         self.assertIn("tts.piper", override)
         self.assertNotIn("PRIVATE", override)
@@ -319,10 +420,18 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_audio_url_and_credentials(self):
         self.assertNotIn("fake", repr(self.config))
-        for url in ("https://other.example/api/tts_proxy/x", "//other.example/file", "/api/config"):
+        for url in (
+            "https://other.example/api/tts_proxy/x",
+            "//other.example/file",
+            "/api/config",
+        ):
             with self.assertRaises(VoiceError):
                 await download(None, self.config.url, url)
-        for url in ("file:///tmp/demo", "https://user:pwd@example.org", "https://example.org/api"):
+        for url in (
+            "file:///tmp/demo",
+            "https://user:pwd@example.org",
+            "https://example.org/api",
+        ):
             with self.assertRaises(ValueError):
                 Config(URL(url), "fake")
         self.assertEqual(amplitude([0] * 32), 0)
