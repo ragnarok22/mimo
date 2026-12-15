@@ -1,6 +1,7 @@
 #include "mimo/animation.h"
 #include "mimo/appearance.h"
 #include "mimo/gesture.h"
+#include "mimo/metrics.h"
 #include "mimo/onboarding.h"
 #include "mimo/settings.h"
 #include "mimo/standby.h"
@@ -12,6 +13,42 @@
 #include <cstring>
 
 using namespace mimo;
+
+static void metrics_checks() {
+  Metrics m;
+  m.connection(false);
+  m.connection(true);
+  m.connection(false);
+  m.connection(false);
+  m.connection(true);
+  assert(m.drops == 1 && m.reconnects == 1);
+  m.start(UINT32_MAX - 250);
+  m.mark(Mark::SpeechEnd, UINT32_MAX - 99);
+  m.mark(Mark::Recognized, 0);
+  m.mark(Mark::Recognized, 50);
+  m.mark(Mark::Audio, 100);
+  m.mark(Mark::Count, 150);
+  m.finish(400);
+  m.finish(420);
+  assert(m.completed == 1 && m.elapsed == 651);
+  assert(m.between(Mark::SpeechEnd, Mark::Recognized) == 100);
+  assert(m.between(Mark::SpeechEnd, Mark::Audio) == 200);
+  assert(!m.between(Mark::Intent, Mark::Answer));
+  m.start(500);
+  m.mark(Mark::SpeechEnd, 550);
+  m.cancel();
+  m.mark(Mark::Audio, 600);
+  assert(!m.elapsed && m.cancelled == 1 && !m.between(Mark::SpeechEnd, Mark::Audio));
+  m.start(700);
+  m.fail();
+  assert(m.errors == 1 && !m.elapsed);
+  m.sample(0, true);
+  for (int i = 0; i < 27; i++)
+    m.rendered();
+  assert(m.sample(1000, true) && m.fps == 27);
+  m.sample(2000, false);
+  assert(m.fps == 27);
+}
 
 static void standby_checks() {
   Standby s;
@@ -316,6 +353,7 @@ int main() {
   interaction();
   privacy_and_sleep();
   gestures();
+  metrics_checks();
   standby_checks();
   simulation();
   interrupted_motion();

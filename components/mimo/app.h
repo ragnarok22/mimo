@@ -3,6 +3,7 @@
 #include "esphome/core/helpers.h"
 #include "esphome/core/preferences.h"
 #include "gesture.h"
+#include "metrics-view.h"
 #include "settings-view.h"
 #include "setup-view.h"
 #include "standby-view.h"
@@ -23,6 +24,8 @@ public:
   const char* provider = "Home Assistant";
 
   Standby standby;
+  Metrics metrics;
+  void mark(Mark stage) { metrics.mark(stage, lv_tick_get()); }
   Dial dial() const { return dial_; }
   void begin(lv_obj_t* stage) {
     dial_pref_ = esphome::global_preferences->make_preference<Dial>(0x4D494D05);
@@ -45,6 +48,10 @@ public:
     animation_.seed(esphome::random_uint32());
     apply();
 
+    lv_display_add_event_cb(
+        lv_obj_get_display(stage),
+        [](lv_event_t* e) { static_cast<App*>(lv_event_get_user_data(e))->metrics.rendered(); },
+        LV_EVENT_RENDER_READY, this);
     surface_ = lv_obj_create(stage);
     lv_obj_remove_style_all(surface_);
     lv_obj_set_size(surface_, 466, 466);
@@ -109,6 +116,7 @@ public:
   }
 
   void connected(bool online) {
+    metrics.connection(online);
     const auto before = setup_.step;
     setup_.assist(online);
     if (before != setup_.step)
@@ -134,6 +142,7 @@ public:
   }
   void listening() {
     if (watching()) {
+      metrics.start(lv_tick_get());
       assistant_.detected(lv_tick_get());
       navigate(Page::Face);
     } else {
@@ -143,12 +152,15 @@ public:
   void thinking() { assistant_.progress(State::Thinking, lv_tick_get()); }
   void speaking() { assistant_.progress(State::Speaking, lv_tick_get()); }
   void finished() {
+    metrics.finish(lv_tick_get());
     if (assistant_.active())
       animation_.acknowledge();
     assistant_.stop_watch(lv_tick_get());
     assistant_.progress(State::Idle, lv_tick_get());
   }
   void failed() {
+    if (watching() || assistant_.active())
+      metrics.fail();
     if (watching()) {
       set_wake(false);
       ESP_LOGW("mimo", "Wake word disabled. Check the Assist pipeline.");
@@ -185,7 +197,8 @@ public:
     touch_.down = false;
     dragging_ = -1;
     page_ = page;
-    if (page == Page::Style || page == Page::Info)
+    lv_obj_invalidate(surface_);
+    if (page == Page::Style || page == Page::Info || page == Page::Metrics)
       detail_ = page;
     slide_start_ = lv_tick_get();
     slide_from_ = offset_;
@@ -283,6 +296,10 @@ private:
   }
 
   void dispatch(Command command) {
+    if (command == Command::Start)
+      metrics.start(lv_tick_get());
+    if (command == Command::Stop)
+      metrics.cancel();
     if (on_command && command != Command::None)
       on_command(command);
   }
@@ -315,6 +332,11 @@ private:
 
   void frame() {
     const auto now = lv_tick_get();
+    metrics.sample(now, page_ == Page::Face && !sleeping_ && !setup_.active() && offset_ == 0);
+    if (page_ == Page::Metrics && now - metrics_refresh_ >= 1000) {
+      metrics_refresh_ = now;
+      lv_obj_invalidate(surface_);
+    }
     assistant_.tick(now, touch_.down || setup_.active() ? 0 : settings_.sleep_ms());
     if (setup_.active()) {
       if (now / 100 != setup_frame_) {
@@ -391,7 +413,9 @@ private:
       const int dx = position(page) - offset_;
       if (std::abs(dx) >= 466)
         continue;
-      if (page == Page::Style)
+      if (page == Page::Metrics)
+        MetricsView::draw(Paint(layer, dx), metrics, locale_);
+      else if (page == Page::Style)
         StyleView::draw(Paint(layer, dx), style_, settings_, dial_, locale_);
       else
         SettingsView::draw(Paint(layer, dx), page, settings_, assistant_.online(), device_label(),
@@ -493,7 +517,10 @@ private:
   }
 
   void settings_tap(int x, int y) {
-    if (page_ == Page::Style) {
+    if (page_ == Page::Metrics) {
+      if (x < 165 && y < 99)
+        navigate(Page::Info);
+    } else if (page_ == Page::Style) {
       if (x < 165 && y < 99)
         navigate(Page::Settings);
       else if (std::abs(x - 233) <= 122 && std::abs(y - 387) <= 24) {
@@ -503,7 +530,9 @@ private:
       } else
         StyleView::select(style_, x, y);
     } else if (page_ == Page::Info) {
-      if (wake_available_ && y >= 226 && y <= 280 && x >= 82 && x <= 384)
+      if (std::abs(x - 233) <= 98 && std::abs(y - 112) <= 22)
+        navigate(Page::Metrics);
+      else if (wake_available_ && y >= 226 && y <= 280 && x >= 82 && x <= 384)
         toggle_wake();
       else if (on_reset && y >= 330 && y <= 400 && x >= 140 && x <= 326 && !assistant_.active())
         confirm_reset();
@@ -556,7 +585,7 @@ private:
   lv_obj_t* surface_ = nullptr;
   Page page_ = Page::Face, detail_ = Page::Info;
   int offset_ = 0, slide_from_ = 0;
-  uint32_t slide_start_ = 0;
+  uint32_t slide_start_ = 0, metrics_refresh_ = 0;
 };
 
 inline App app;

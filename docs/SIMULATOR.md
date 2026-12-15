@@ -92,3 +92,19 @@ data:
 ```
 
 Use an empty string to hide a card. Each update replaces all three values. Keep each to 14 characters and use text suitable for anyone in the room. Cards rotate every 12 seconds, expire after an hour and are never written to flash. Refresh on change and at least every 30 minutes. The clock works without this automation.
+
+## Metrics
+
+Open **Settings → connection status → Metrics**. The upper rows show the current or most recent turn. A missing pair of events appears as `--`. The offline simulator can time a whole turn but has no speech services.
+
+| Reading | Interval or source |
+| --- | --- |
+| Recognition | End of voice activity to final STT event |
+| Agent | Intent start to intent end |
+| Synthesis | TTS start to TTS end |
+| First audio | End of voice activity to the desktop playback callback or the ESPHome TTS stream start event |
+| Full turn | Tap or wake detection through playback completion, excluding wake-word waiting |
+| Face FPS | LVGL render passes per second during the last full sampling interval on the awake face |
+| Memory | Free internal 8-bit heap on ESP32, peak process RSS on desktop, in KiB |
+
+Timings are measured locally as the events arrive. Audio buffering can add delay after the first audio event. Display refresh rate and physical speaker latency require separate bench measurements. The counters track completed turns, cancellations, provider errors, connection losses and reconnections for the current process only. No audio, transcript, credentials or metrics leave the device through this diagnostics feature.

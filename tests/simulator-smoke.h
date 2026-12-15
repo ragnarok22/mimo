@@ -116,6 +116,9 @@ inline void run_voice(esphome::sdl::Sdl* display) {
           break;
         case 5:
           if (app.state() == State::Idle) {
+            check(app.metrics.completed == 1 && app.metrics.elapsed.has_value() &&
+                      app.metrics.between(Mark::SpeechEnd, Mark::Audio).has_value(),
+                  "live voice stages");
             panel->process_key(SDLK_SPACE, true);
             ++step;
           }
@@ -518,6 +521,26 @@ inline void run(esphome::sdl::Sdl* display) {
           capture("analog-es");
           app.tap();
           check(app.state() == State::Muted && !voice.running(), "wake respects mute");
+          app.navigate(Page::Info);
+          break;
+        case 177:
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 112);
+          break;
+        case 178:
+          mouse(SDL_MOUSEBUTTONUP, 233, 112);
+          break;
+        case 182:
+          check(app.page() == Page::Metrics && app.metrics.cancelled == 1 &&
+                    app.metrics.fps.has_value() && app.metrics.memory_kib.has_value(),
+                "local diagnostics");
+          capture("metrics-es");
+          mouse(SDL_MOUSEBUTTONDOWN, 121, 65);
+          break;
+        case 183:
+          mouse(SDL_MOUSEBUTTONUP, 121, 65);
+          break;
+        case 186:
+          check(app.page() == Page::Info, "back from metrics");
           ESP_LOGI("smoke", "Simulator checks passed");
           std::exit(0);
         }

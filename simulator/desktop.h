@@ -6,6 +6,7 @@
 #include "setup-preview.h"
 #include "simulated-voice.h"
 #include <ctime>
+#include <sys/resource.h>
 
 namespace mimo {
 
@@ -62,6 +63,14 @@ inline void start_simulator(esphome::sdl::Sdl* panel, lv_obj_t* stage, lv_obj_t*
   app.device = nullptr;
   lv_timer_create(
       [](lv_timer_t*) {
+        struct rusage usage{};
+        if (getrusage(RUSAGE_SELF, &usage) == 0) {
+#ifdef __APPLE__
+          app.metrics.memory_kib = usage.ru_maxrss / 1024;
+#else
+          app.metrics.memory_kib = usage.ru_maxrss;
+#endif
+        }
         auto now = std::time(nullptr);
         std::tm local{};
         if (localtime_r(&now, &local))

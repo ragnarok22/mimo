@@ -7,7 +7,7 @@
 
 namespace mimo {
 
-enum class Page { Face, Settings, Info, Style };
+enum class Page { Face, Settings, Info, Style, Metrics };
 
 struct SettingsView {
   static constexpr int left = 90, right = 376;
@@ -48,7 +48,8 @@ struct SettingsView {
     p.text(138, 65, 190, page == Page::Info ? t("Device", "Dispositivo") : t("Settings", "Ajustes"),
            white, title);
     if (page == Page::Info) {
-      p.text(60, 117, 346, "Mimo", cyan, title);
+      p.pill(233, 112, 192, 40, surface);
+      p.text(137, 112, 192, t("Metrics  >", "Métricas  >"), cyan);
       p.text(48, 150, 370, device ? device : t("Desktop simulator", "Simulador"), white, small);
       p.text(48, 178, 370, provider ? provider : t("Simulated voice", "Voz simulada"), white);
       p.text(60, 206, 346, t.connection(online), status, small);
