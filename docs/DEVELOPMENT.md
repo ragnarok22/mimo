@@ -22,7 +22,7 @@ On Linux install `build-essential`, `git`, `libsdl2-dev`, `pkg-config` and [uv](
 5. Run `make build` for changes affecting hardware or shared code. ESPHome creates `.esphome/build/mimo/build/firmware.factory.bin` and `firmware.ota.bin`. These contain local configuration; keep them private.
 6. Run `make build-factory` to check the [QR setup profile](SETUP.md). Run `make dev-setup` to exercise its local web page and LVGL screens together.
 
-GitHub Actions runs native checks on macOS and both firmware builds on Linux. The personal build uses ephemeral credentials. The factory job runs without a secrets file. The workflow does not publish binaries. Keep `uv.lock` with dependency changes. After editing `pyproject.toml`, use `uv lock` then `make setup`.
+GitHub Actions runs the headless SDL simulator, voice tests and firmware builds on Ubuntu 24.04. Personal builds use ephemeral credentials. The factory job runs without a secrets file. The workflow does not publish binaries. Keep `uv.lock` with dependency changes. After editing `pyproject.toml`, use `uv lock` then `make setup`.
 
 ## Troubleshooting
 
