@@ -1,0 +1,62 @@
+name: USB installer
+
+on:
+  pull_request:
+  push:
+    branches: [main, feat/web-installer]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - name: Check USB safety gates
+        run: |
+          node --check installer/app.mjs
+          node --test tests/installer.test.mjs
+      - name: Compile the public image in a clean checkout
+        run: |
+          test ! -e secrets.yaml
+          test ! -e voice.local.toml
+          make build-factory
+          uv run --locked python -m unittest discover -s tests -p 'test_installer.py'
+          uv run --locked python scripts/package-installer.py
+      - name: Check the bundled library API
+        run: |
+          node --input-type=module <<'JS'
+          import { ESPLoader, Transport } from './.build/installer/esptool.mjs';
+          for (const method of ['main','detectFlashSize','writeFlash','after'])
+            if (typeof ESPLoader.prototype[method] !== 'function') throw Error(method);
+          if (typeof Transport.prototype.disconnect !== 'function') throw Error('disconnect');
+          JS
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: .build/installer
+
+  deploy:
+    needs: package
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/web-installer')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pages.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        id: pages

@@ -31,6 +31,8 @@ See [Live desktop voice](docs/SIMULATOR.md#live-desktop-voice) for permissions, 
 
 ## Set up a new Mimo
 
+For a bare **Waveshare ESP32-S3-Touch-AMOLED-1.75C**, open the [USB installer](https://ragnarok22.github.io/mimo/) on desktop Chrome or Edge. The experimental [factory install](docs/SETUP.md#install-from-the-browser) erases the entire device.
+
 A pre-flashed unit greets you with **“Hi, I’m Mimo”**. Scan its QR to join a temporary network like **Mimo-Cloudy42**, choose your home Wi-Fi on the local phone page and add the discovered ESPHome device in Home Assistant. Try the whole flow on a Mac with `make dev-setup` and open the printed address on that Mac. The preview uses demo data.
 
 ![Native setup preview with a sample QR, the Home Assistant handoff and the ready screen](assets/setup.png)
