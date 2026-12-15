@@ -133,6 +133,8 @@ public:
   void thinking() { assistant_.progress(State::Thinking, lv_tick_get()); }
   void speaking() { assistant_.progress(State::Speaking, lv_tick_get()); }
   void finished() {
+    if (assistant_.active())
+      animation_.acknowledge();
     assistant_.stop_watch(lv_tick_get());
     assistant_.progress(State::Idle, lv_tick_get());
   }

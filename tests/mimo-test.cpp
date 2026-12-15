@@ -166,6 +166,44 @@ static void simulation() {
   assert(!settings.valid());
 }
 
+static void interrupted_motion() {
+  Animation face;
+  for (uint32_t now = 0; now <= 3565; ++now)
+    face.update(State::Idle, now, 1, 0);
+  assert(face.frame.height <= 10);
+  auto interrupt = [&](State next, uint32_t now) {
+    const auto frame = face.frame;
+    const auto dots = face.dots, cross = face.cross, sealed = face.sealed;
+    face.update(next, now, 1, 1);
+    assert(face.frame == frame && face.dots == dots && face.cross == cross &&
+           face.sealed == sealed);
+  };
+  interrupt(State::Listening, 3581);
+  uint32_t now = 3640;
+  for (auto next : {State::Thinking, State::Error, State::Muted, State::Speaking, State::Idle}) {
+    interrupt(next, now);
+    now += 120;
+    face.update(next, now, 1, 1);
+    now += 16;
+  }
+  for (uint32_t t = 0; t < 20000; t += 16) {
+    face.update(State::Idle, now + t, 0, 0);
+    if (t >= 400)
+      assert(face.frame == Expression{});
+  }
+  Animation spontaneous;
+  for (int t = 0; t < 7100; t += 16)
+    spontaneous.update(State::Idle, t, 1, 0);
+  assert(spontaneous.frame.tilt > 12);
+  face = spontaneous;
+  interrupt(State::Listening, 7104);
+  face.update(State::Listening, 7500, 1, 0);
+  face.acknowledge();
+  face.update(State::Idle, 7516, 1, 0);
+  face.update(State::Idle, 7960, 1, 0);
+  assert(face.frame.smile >= 22);
+}
+
 static void setup_credentials() {
   SetupWifi wifi;
   SetupWifi::Random bytes{3, 0, 42, 1};
@@ -241,5 +279,6 @@ int main() {
   privacy_and_sleep();
   gestures();
   simulation();
+  interrupted_motion();
   std::puts("Mimo logic checks passed");
 }

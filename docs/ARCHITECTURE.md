@@ -32,7 +32,7 @@ The optional [Tailscale profile](TAILSCALE.md) extends `device.yaml` with a sepa
 
 ## Rendering
 
-`animation.h` interpolates from the current pose when the state changes. It schedules blinks and gaze targets independently and smooths the mouth with separate attack and release times. `face.h` turns a pose into gradients, rounded strokes and arcs using `paint.h`. A different renderer can consume the same state and amplitude without modifying a voice provider.
+`animation.h` interpolates from the current pose when the state changes. Each transition snapshots the visible expression, including eyelids and overlay weights, so an event can interrupt even a wink or a half-finished error. A seeded idle scheduler adds a curious lean, wink or yawn after quiet intervals. A completed turn earns a nod. These gestures cannot start a voice session. Setting motion to zero suppresses the spontaneous movement while keeping the voice and state cues. The mouth uses separate attack and release times and blends between the curved and open shapes. `face.h` turns a pose into gradients, rounded strokes and arcs using `paint.h`. A different renderer can consume the same state and amplitude without modifying a voice provider.
 
 LVGL runs a 16 ms animation timer. Unchanged poses skip redraws; facial updates invalidate only the central region. Transitions slide pages over 265 ms. SDL presents each LVGL flush, so the simulator uses a full-size RGB565 buffer to send a transition frame in one pass while retaining partial redraws. The simulator clips the panel to a circle. The device uses a quarter-screen buffer, the display driver's wire order and its physical circular aperture.
 

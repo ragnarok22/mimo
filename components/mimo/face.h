@@ -31,16 +31,19 @@ inline void draw_face(const Paint& p, const Animation& animation) {
   const int width = std::lround(f.mouth);
   const int alpha = opacity * (1 - animation.dots);
   const int sag = std::lround(std::abs(f.smile));
-  if (sag >= 3 && f.open < 2) {
+  // Crossfade the two mouth shapes instead of switching at the first syllable.
+  const float curve =
+      std::clamp((std::abs(f.smile) - 2) / 5, 0.0f, 1.0f) * std::clamp(1 - f.open / 7, 0.0f, 1.0f);
+  if (sag >= 2 && curve > 0) {
     // Solve the circle through the endpoints and the lowest point of the smile.
     const int radius = (width * width / 4 + sag * sag) / (2 * sag);
     const int angle = std::lround(2 * std::atan2(2 * sag, width) * 57.296f);
     const int sign = f.smile > 0 ? 1 : -1;
     const int mid = sign > 0 ? 90 : 270;
-    p.arc(x, y - sign * (radius - sag / 2), radius + 6, mid - angle, mid + angle, 12, ink, alpha);
-  } else {
-    p.pill(x, y, width + 8, 11 + std::lround(f.open), ink, alpha, 10, &base);
+    p.arc(x, y - sign * (radius - sag / 2), radius + 6, mid - angle, mid + angle, 12, ink,
+          alpha * curve);
   }
+  p.pill(x, y, width + 8, 11 + std::lround(f.open), ink, alpha * (1 - curve), 10, &base);
   if (animation.sealed > 0)
     p.line(x - 7, y + 13, x + 7, y - 13, 6, ink, opacity * animation.sealed);
   if (animation.dots > 0) {
