@@ -1,11 +1,11 @@
 ESPHOME := uv run --locked esphome
 FORMAT := uv run --locked clang-format
 CXXFLAGS := -std=c++20 -Wall -Wextra -Wpedantic -Werror -Icomponents -Isimulator
-SOURCES := $(wildcard components/mimo/*.h simulator/*.h tests/*.cpp tests/*.h)
+SOURCES := $(wildcard factory/components/captive_portal/*.cpp factory/components/captive_portal/*.h components/mimo/*.h simulator/*.h tests/*.cpp tests/*.h)
 PORT ?= $(firstword $(wildcard /dev/cu.usbmodem* /dev/ttyACM*))
 HOST ?= mimo.local
 
-.PHONY: setup dev dev-voice voice-check test-voice simulator build flash ota logs test smoke lint format clean help
+.PHONY: setup dev dev-setup dev-voice voice-check test-voice simulator build build-factory flash-factory flash ota logs test smoke lint format clean help
 
 setup: ## Install development dependencies and initialize local secrets
 	@command -v uv >/dev/null || brew install uv
@@ -15,6 +15,9 @@ setup: ## Install development dependencies and initialize local secrets
 
 dev: ## Build and run the offline simulator
 	$(ESPHOME) run simulator.yaml
+
+dev-setup: simulator ## Preview first boot and the mobile page with sample data
+	uv run --locked python scripts/preview-setup.py .esphome/build/mimo-simulator/.pioenvs/mimo-simulator/program
 
 dev-voice: simulator ## Run the simulator with a microphone and Home Assistant Assist
 	uv run --locked --group voice python -m voice .esphome/build/mimo-simulator/.pioenvs/mimo-simulator/program
@@ -29,8 +32,15 @@ test-voice: ## Test Assist with a local server and virtual audio devices
 simulator: ## Compile the simulator without launching it
 	$(ESPHOME) compile simulator.yaml
 
-build: ## Build factory and OTA firmware
+build: ## Build personal firmware with local credentials and OTA
 	$(ESPHOME) compile device.yaml
+
+build-factory: ## Build the universal QR setup image without local secrets
+	$(ESPHOME) compile factory.yaml
+
+flash-factory: build-factory ## Flash the QR setup image over USB (PORT=...)
+	@test -n "$(PORT)" || (echo "Connect USB or set PORT=/dev/cu.usbmodem…"; exit 1)
+	$(ESPHOME) upload factory.yaml --device "$(PORT)"
 
 flash: build ## Build and flash over USB (PORT=...)
 	@test -n "$(PORT)" || (echo "Connect USB or set PORT=/dev/cu.usbmodem…"; exit 1)
@@ -51,15 +61,16 @@ smoke: export SDL_VIDEODRIVER := dummy
 smoke: export ESPHOME_PREFDIR := $(CURDIR)/.build/smoke
 smoke: export ESPHOME_SNAPSHOT_DIR := $(CURDIR)/.build/smoke
 smoke: ## Check simulator input, rendering and settings persistence
-	rm -rf .build/smoke
+	rm -rf .build/smoke .build/setup
 	$(ESPHOME) run smoke.yaml
 	MIMO_VERIFY_SETTINGS=1 .esphome/build/mimo-check/.pioenvs/mimo-check/program
+	MIMO_SETUP=1 ESPHOME_PREFDIR="$(CURDIR)/.build/setup" .esphome/build/mimo-check/.pioenvs/mimo-check/program
 
 lint: ## Check formatting, C++ syntax and ESPHome configurations
 	$(FORMAT) --dry-run --Werror $(SOURCES)
 	$(CXX) $(CXXFLAGS) -fsyntax-only tests/mimo-test.cpp
 	@mkdir -p .build
-	$(ESPHOME) config simulator.yaml device.yaml >.build/config.log || (cat .build/config.log; exit 1)
+	$(ESPHOME) config simulator.yaml device.yaml factory.yaml >.build/config.log || (cat .build/config.log; exit 1)
 
 format: ## Format C++ sources with clang-format
 	$(FORMAT) -i $(SOURCES)

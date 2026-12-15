@@ -1,0 +1,71 @@
+# One image for all units. No home network or shared API credentials.
+packages:
+  hardware: !include modules/hardware.yaml
+  setup_screen: !include modules/setup-display.yaml
+
+external_components:
+  - source:
+      type: local
+      path: factory/components
+    components: [captive_portal]
+
+esphome:
+  name: mimo-voice
+  name_add_mac_suffix: true
+  friendly_name: Mimo
+  on_boot:
+    - priority: 180
+      then:
+        - lambda: |-
+            mimo::app.on_reset = []() { id(erase_device).press(); };
+            mimo::app.on_restart = []() { App.safe_reboot(); };
+            // Wi-Fi remains off until the per-boot WPA password has been installed.
+            const bool paired = id(native_api).get_noise_ctx().has_psk();
+            mimo::app.identity().assign(App.get_name().c_str());
+            if (id(portal).enable_wifi(paired, mimo::app.identity().network)) {
+              if (!paired || !id(radio).has_sta()) {
+                mimo::app.setup_start(id(setup_qr), id(portal).password());
+              }
+            } else {
+              mimo::app.setup_start(id(setup_qr), "");
+              mimo::app.setup_expired();
+            }
+
+wifi:
+  id: radio
+  enable_on_boot: false
+  power_save_mode: none
+  reboot_timeout: 0s
+  ap:
+    ap_timeout: 45s
+  on_connect:
+    - lambda: |-
+        id(portal).connected();
+        char ip[64]{};
+        id(radio).wifi_sta_ip_addresses()[0].str_to(ip);
+        mimo::app.setup_link(ip);
+
+captive_portal:
+  id: portal
+
+api:
+  id: native_api
+  encryption:
+  reboot_timeout: 0s
+
+provisioning:
+  id: setup_window
+  timeout: 10min
+  on_timeout:
+    - lambda: mimo::app.setup_expired();
+
+button:
+  - platform: factory_reset
+    id: erase_device
+    internal: true
+
+interval:
+  - interval: 200ms
+    then:
+      - lambda: |-
+          mimo::app.setup_status(id(portal).is_active(), id(portal).joining(), id(portal).retry());

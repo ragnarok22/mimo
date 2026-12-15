@@ -33,7 +33,7 @@ struct SettingsView {
   }
 
   static void draw(const Paint& p, Page page, const Settings& settings, bool online,
-                   const char* device, const char* provider, int dragging) {
+                   const char* device, const char* provider, int dragging, const char* nickname) {
     const auto white = lv_color_hex(0xf1faff);
     const auto cyan = lv_color_hex(0x63f1eb);
     const auto muted = lv_color_hex(0x95b2c1);
@@ -46,14 +46,14 @@ struct SettingsView {
     p.line(121, 65, 130, 74, 4, cyan);
     p.text(138, 65, 190, page == Page::Info ? "Device" : "Settings", white, title);
     if (page == Page::Info) {
-      p.text(60, 128, 346, "Mimo", cyan, title);
+      p.text(60, 128, 346, nickname ? nickname : "Mimo", cyan, title);
       p.text(48, 163, 370, device, white);
       p.text(60, 195, 346, "466 x 466   /   LVGL 9", muted, small);
       p.pill(233, 229, 250, 2, surface);
       p.text(60, 264, 346, provider, white);
       p.text(60, 297, 346, online ? "Connected" : "Disconnected", status);
       p.pill(233, 366, 172, 56, surface);
-      p.text(147, 366, 172, "Back", cyan);
+      p.text(147, 366, 172, nickname ? "Reset" : "Back", nickname ? lv_color_hex(0xffaa83) : cyan);
       return;
     }
 

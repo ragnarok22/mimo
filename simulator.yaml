@@ -11,7 +11,7 @@ esphome:
         - lambda: mimo::prepare_window();
     - priority: 190
       then:
-        - lambda: mimo::start_simulator(id(panel), id(stage));
+        - lambda: mimo::start_simulator(id(panel), id(stage), id(setup_qr));
 
 host:
 
@@ -20,6 +20,7 @@ logger:
 
 packages:
   display: !include modules/display.yaml
+  setup_screen: !include modules/setup-display.yaml
 
 lvgl:
   byte_order: little_endian

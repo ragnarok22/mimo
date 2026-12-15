@@ -91,7 +91,132 @@ inline void run_voice(esphome::sdl::Sdl* display) {
       30, display);
 }
 
+inline void run_setup(esphome::sdl::Sdl* display) {
+  lv_timer_create(
+      [](lv_timer_t* timer) {
+        static int step = 0;
+        auto* panel = static_cast<esphome::sdl::Sdl*>(lv_timer_get_user_data(timer));
+        auto capture = [panel](const char* name) { check(panel->take_snapshot(name), name); };
+        switch (step++) {
+        case 0:
+          check(app.setup_step() == Step::Scan, "show Wi-Fi QR");
+          capture("setup-qr");
+          panel->process_key(SDLK_SPACE, true);
+          panel->process_key(SDLK_TAB, true);
+          check(!voice.running() && app.page() == Page::Face, "block voice and settings");
+          mouse(SDL_MOUSEBUTTONDOWN, 230, 408);
+          break;
+        case 1:
+          mouse(SDL_MOUSEBUTTONUP, 230, 408);
+          break;
+        case 3:
+          check(app.setup_step() == Step::Help, "manual Wi-Fi fallback");
+          capture("setup-help");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 363);
+          break;
+        case 4:
+          mouse(SDL_MOUSEBUTTONUP, 233, 363);
+          break;
+        case 6:
+          check(app.setup_step() == Step::Scan, "return to QR");
+          panel->process_key(SDLK_j, true);
+          break;
+        case 8:
+          check(app.setup_step() == Step::Joining, "connecting");
+          capture("setup-joining");
+          panel->process_key(SDLK_e, true);
+          break;
+        case 10:
+          check(app.setup_step() == Step::Retry, "rejected credentials");
+          capture("setup-retry");
+          panel->process_key(SDLK_w, true);
+          break;
+        case 12:
+          check(app.setup_step() == Step::Link, "add in Home Assistant");
+          capture("setup-link");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 365);
+          break;
+        case 13:
+          mouse(SDL_MOUSEBUTTONUP, 233, 365);
+          break;
+        case 15:
+          check(app.setup_step() == Step::Reset, "reset confirmation");
+          capture("setup-reset");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 293);
+          break;
+        case 17:
+          mouse(SDL_MOUSEBUTTONUP, 233, 293);
+          break;
+        case 19:
+          check(app.setup_step() == Step::Reset, "short press cannot erase settings");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 363);
+          break;
+        case 20:
+          mouse(SDL_MOUSEBUTTONUP, 233, 363);
+          break;
+        case 22:
+          check(app.setup_step() == Step::Link, "cancel reset");
+          panel->process_key(SDLK_t, true);
+          break;
+        case 24:
+          check(app.setup_step() == Step::Expired, "setup timed out");
+          capture("setup-expired");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 363);
+          break;
+        case 25:
+          mouse(SDL_MOUSEBUTTONUP, 233, 363);
+          break;
+        case 27:
+          check(app.setup_step() == Step::Scan, "restart after timeout");
+          panel->process_key(SDLK_w, true);
+          panel->process_key(SDLK_a, true);
+          break;
+        case 29:
+          check(app.setup_step() == Step::Ready, "voice client connected");
+          capture("setup-ready");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 363);
+          break;
+        case 30:
+          mouse(SDL_MOUSEBUTTONUP, 233, 363);
+          break;
+        case 32:
+          check(app.setup_step() == Step::Off && app.state() == State::Idle && !voice.running(),
+                "setup complete without opening mic");
+          app.tap();
+          check(voice.running(), "first conversation");
+          app.tap();
+          app.navigate(Page::Info);
+          break;
+        case 37:
+          check(app.page() == Page::Info, "info after onboarding");
+          capture("setup-info");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 363);
+          break;
+        case 38:
+          mouse(SDL_MOUSEBUTTONUP, 233, 363);
+          break;
+        case 40:
+          check(app.setup_step() == Step::Reset, "reset from device settings");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 293);
+          break;
+        case 71:
+          mouse(SDL_MOUSEBUTTONUP, 233, 293);
+          break;
+        case 73:
+          check(app.setup_step() == Step::Scan && app.page() == Page::Face,
+                "a continuous three-second hold restarts setup");
+          ESP_LOGI("smoke", "Setup preview passed");
+          std::exit(0);
+        }
+      },
+      110, display);
+}
+
 inline void run(esphome::sdl::Sdl* display) {
+  if (std::getenv("MIMO_SETUP")) {
+    run_setup(display);
+    return;
+  }
   if (std::getenv("MIMO_VOICE_FD")) {
     run_voice(display);
     return;

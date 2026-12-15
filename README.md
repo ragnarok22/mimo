@@ -27,9 +27,17 @@ Tap the face or press **Space**, ask a question and pause. Tap again to interrup
 
 See [Live desktop voice](docs/SIMULATOR.md#live-desktop-voice) for permissions, optional configuration and troubleshooting. Use `make dev` for the offline simulator.
 
+## Set up a new Mimo
+
+A pre-flashed unit introduces itself with a nickname like **Cloudy**. Scan its Wi-Fi QR, select a home network on the local phone page and add the discovered ESPHome device in Home Assistant. Try the whole flow on a Mac with `make dev-setup` and open the printed address on that Mac. The preview uses demo data.
+
+![Native setup preview with a sample QR, the Home Assistant handoff and the ready screen](assets/setup.png)
+
+See the [setup guide](docs/SETUP.md) for the phone page, pairing, reset and the separate USB image for sharing.
+
 ## Device
 
-The firmware targets the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with ESP-IDF and ESPHome's official Voice Assistant component. Configure Wi-Fi in `secrets.yaml` and follow the [hardware guide](docs/HARDWARE.md) before flashing. Real voice requests require Home Assistant with an Assist pipeline.
+The firmware targets the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with ESP-IDF and ESPHome's official Voice Assistant component. Follow the [hardware guide](docs/HARDWARE.md) before flashing. Only the personal profile needs `secrets.yaml`. Real voice requests require Home Assistant with an Assist pipeline.
 
 **Status:** native simulator and ESP32 builds verified on Apple Silicon. Panel orientation, power, audio, provisioning, OTA and live Assist behavior still require physical validation. The similarly named **1.75** has different wiring.
 
@@ -38,17 +46,20 @@ The firmware targets the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with ESP-IDF 
 | `make help` | List commands with examples for USB and Wi-Fi |
 | `make setup` | Install development dependencies and initialize secrets |
 | `make dev` | Build and run the offline native simulator |
+| `make dev-setup` | Preview first boot and the phone page with simulated Wi-Fi and Assist |
 | `make dev-voice` | Run the native simulator with a microphone and Home Assistant Assist |
 | `make voice-check` | List Assist pipelines and configured voice services without activating the microphone |
 | `make test-voice` | Check the live path with loopback Assist and virtual audio devices |
 | `make simulator` | Compile the simulator only |
-| `make build` | Build factory and OTA firmware |
+| `make build` | Build personal USB and OTA images with your local credentials |
+| `make build-factory` | Build the shared QR setup image without local secrets |
+| `make flash-factory` | Build and install the QR setup image over USB |
 | `make flash` | Build and flash over USB |
 | `make ota` | Build and update over Wi-Fi |
 | `make logs` | Open serial or network logs |
 | `make test` | Run C++ logic and transition tests |
 | `make smoke` | Exercise real SDL input, LVGL rendering and preference restoration |
-| `make lint` | Check formatting, C++ syntax and both ESPHome configurations |
+| `make lint` | Check formatting, C++ syntax and all three ESPHome configurations |
 | `make format` | Format C++ sources with clang-format |
 | `make clean` | Remove build outputs |
 

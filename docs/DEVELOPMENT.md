@@ -17,11 +17,12 @@ On Linux install `build-essential`, `git`, `libsdl2-dev`, `pkg-config` and [uv](
 
 1. Edit the shared headers or YAML. Close the window and run `make dev` again for an incremental build.
 2. Run `make format` to apply clang-format, `make lint` to check formatting, C++ syntax and ESPHome schemas, and `make test` for deterministic, framework-free tests.
-3. For rendering, gestures or preferences, run `make smoke`. It builds `smoke.yaml`, which imports the simulator, injects SDL mouse events, exercises shortcuts and saves BMPs in `.build/smoke/`. A second process verifies that all five settings survive a restart. Test preferences are isolated from your simulator.
+3. For rendering, gestures or preferences, run `make smoke`. It builds `smoke.yaml`, which imports the simulator, injects SDL mouse events, exercises shortcuts and saves BMPs in `.build/smoke/`. A second process verifies that all five settings survive a restart. A third process exercises the first-boot screens, interruption, retry and reset. Test preferences are isolated from your simulator.
 4. For desktop Assist, run `make test-voice`. It compiles the native smoke target and exercises it against a loopback WebSocket and HTTP server with miniaudio's null backend. No microphone, credentials or live Home Assistant are used. See [Live desktop voice](SIMULATOR.md#live-desktop-voice) for a manual test with real devices.
 5. Run `make build` for changes affecting hardware or shared code. ESPHome creates `.esphome/build/mimo/build/firmware.factory.bin` and `firmware.ota.bin`. These contain local configuration; keep them private.
+6. Run `make build-factory` to check the [QR setup profile](SETUP.md). Run `make dev-setup` to exercise its local web page and LVGL screens together.
 
-GitHub Actions runs native checks on macOS and a firmware build on Linux with ephemeral credentials. The workflow does not publish binaries. Keep `uv.lock` with dependency changes. After editing `pyproject.toml`, use `uv lock` then `make setup`.
+GitHub Actions runs native checks on macOS and both firmware builds on Linux. The personal build uses ephemeral credentials. The factory job runs without a secrets file. The workflow does not publish binaries. Keep `uv.lock` with dependency changes. After editing `pyproject.toml`, use `uv lock` then `make setup`.
 
 ## Troubleshooting
 
