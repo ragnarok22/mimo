@@ -3,7 +3,7 @@ name: USB installer
 on:
   pull_request:
   push:
-    branches: [main, feat/web-installer]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -44,7 +44,7 @@ jobs:
 
   deploy:
     needs: package
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feat/web-installer')
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     concurrency:
@@ -60,3 +60,21 @@ jobs:
     steps:
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: pages
+      - name: Verify the published installer and firmware
+        env:
+          SITE_URL: ${{ steps.pages.outputs.page_url }}
+        run: |
+          base="${SITE_URL%/}"
+          for attempt in {1..12}; do
+            if curl --fail --silent --show-error --max-time 20 "$base/firmware.json?v=$GITHUB_SHA" -o manifest.json &&
+               jq -e --arg sha "$GITHUB_SHA" '.version == $sha and .profile == "factory"' manifest.json; then
+              break
+            fi
+            sleep 5
+          done
+          jq -e --arg sha "$GITHUB_SHA" '.version == $sha and .profile == "factory"' manifest.json
+          for file in index.html style.css app.mjs flash.mjs esptool.mjs mimo.factory.bin; do
+            curl --fail --show-error --silent --retry 3 --max-time 60 "$base/$file?v=$GITHUB_SHA" -o "$file"
+          done
+          grep -Fq 'ESP32-S3-Touch-AMOLED-1.75C' index.html
+          printf '%s  mimo.factory.bin\n' "$(jq -r .sha256 manifest.json)" | sha256sum --check -
