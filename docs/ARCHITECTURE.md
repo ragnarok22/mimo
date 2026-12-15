@@ -1,0 +1,43 @@
+# Architecture
+
+Both entry points import `modules/display.yaml`. ESPHome creates the LVGL screen, display buffer and input device; `mimo::App` mounts a single drawing surface on its `stage` object. ESPHome copies the included headers into its generated C++ project. Edits belong in `components/mimo/`, never in `.esphome/`.
+
+```text
+simulator.yaml                           device.yaml
+SDL2 display + mouse                     CO5300 + CST9217 + BOOT
+simulator/desktop.h                      modules/voice.yaml
+simulator/simulated-voice.h              ESPHome voice_assistant
+            \                              /
+             commands and provider events
+                          |
+                App + Assistant + Touch
+                          |
+             Animation -> face / settings
+                          |
+                  LVGL 9 -> RGB565
+```
+
+## State and input
+
+`assistant.h` is independent of LVGL and ESPHome. The state machine accepts monotonic millisecond timestamps. Unsigned time differences allow the device clock to wrap.
+
+- Boot settles after 1.4 seconds. At rest the microphone mute takes priority, then the voice client's connection selects idle or disconnected.
+- A tap in idle enters listening and emits `Start`. Speech recognition advances to thinking, then playback to speaking. Completion returns to rest. An interrupted interaction emits `Stop`; late progress events outside an active interaction are ignored.
+- Disconnect or mute cancels an active turn. Errors remain visible for four seconds or until dismissed by a tap.
+- Only rest states time out to sleep. The first tap wakes without starting capture. Connections can change while asleep.
+
+`gesture.h` tracks the initial point, elapsed time and maximum movement since press. Recognition happens on release. A horizontal swipe requires 60 pixels and a horizontal displacement more than 1.5 times the vertical displacement. Leaving the 14-pixel tap tolerance cancels the tap even if the pointer doubles back. Slider drags capture their own input.
+
+## Rendering
+
+`animation.h` interpolates from the current pose when the state changes. It schedules blinks and gaze targets independently and smooths the mouth with separate attack and release times. `face.h` turns a pose into gradients, rounded strokes and arcs using `paint.h`. A different renderer can consume the same state and amplitude without modifying a voice provider.
+
+LVGL runs a 16 ms animation timer. Unchanged poses skip redraws; facial updates invalidate only the central region. Transitions slide pages over 265 ms. The buffer covers a quarter of the display. SDL receives native little-endian RGB565 and clips the panel to a circle. The device uses the display driver's wire order and physical circular aperture.
+
+`settings-view.h` lays out controls within the usable chords of the circle. `settings.h` stores five bytes in ESPHome preferences. Settings apply during a drag but commit on release, avoiding a flash write per frame. Change the preference key in `app.h` when changing the stored layout, or provide a migration.
+
+## Provider boundary
+
+`App::on_command` routes `Start` and `Stop` to either a timer-based simulator or the native Assist pipeline. Providers call `connected`, `listening`, `thinking`, `speaking`, `finished` and `failed` on the main loop. `set_amplitude` takes a normalized level from 0 to 1; without measurements the mouth uses a gentle periodic motion. Audio-task callbacks should hand off values to the main loop before touching the UI.
+
+The simulator generates syllables and pauses. Hardware uses the direct ESPHome `speaker` path. A pipeline end can precede the last audio samples, so `modules/voice.yaml` observes the component until it stops running. `on_settings` wires panel brightness, software microphone mute and DAC volume. All ESP32 pins, credentials, codecs and network services are outside the host build.

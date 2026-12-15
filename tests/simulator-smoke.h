@@ -1,0 +1,182 @@
+#pragma once
+
+#include "simulator/desktop.h"
+#include <cstdlib>
+
+namespace mimo::smoke {
+
+inline void check(bool ok, const char* description) {
+  if (!ok) {
+    ESP_LOGE("smoke", "Failed: %s", description);
+    std::exit(1);
+  }
+}
+
+inline void mouse(Uint32 type, int x, int y) {
+  // Display and other SDL objects may have been assigned IDs before the window.
+  static Uint32 window = 1;
+  while (window < 64 && !SDL_GetWindowFromID(window))
+    ++window;
+  check(window < 64, "SDL window");
+  SDL_Event event{};
+  event.type = type;
+  if (type == SDL_MOUSEMOTION) {
+    event.motion.windowID = window;
+    event.motion.state = SDL_BUTTON_LMASK;
+    event.motion.x = x;
+    event.motion.y = y;
+  } else {
+    event.button.windowID = window;
+    event.button.button = SDL_BUTTON_LEFT;
+    event.button.state = type == SDL_MOUSEBUTTONDOWN ? SDL_PRESSED : SDL_RELEASED;
+    event.button.x = x;
+    event.button.y = y;
+  }
+  check(SDL_PushEvent(&event) == 1, "queue mouse input");
+}
+
+inline void run(esphome::sdl::Sdl* display) {
+  if (std::getenv("MIMO_VERIFY_SETTINGS")) {
+    const auto& settings = app.settings();
+    check(settings.volume > 80 && settings.brightness < 60 && settings.motion < 50 &&
+              settings.timeout == 3 && settings.muted && app.state() == State::Muted,
+          "restore settings and boot muted");
+    ESP_LOGI("smoke", "Restart check passed");
+    std::exit(0);
+  }
+  // Space inputs over real ESPHome loop iterations, including LVGL's input and refresh timers.
+  lv_timer_create(
+      [](lv_timer_t* timer) {
+        static int step = 0;
+        auto* panel = static_cast<esphome::sdl::Sdl*>(lv_timer_get_user_data(timer));
+        auto capture = [panel](const char* name) { check(panel->take_snapshot(name), name); };
+        switch (step++) {
+        case 0:
+          check(app.state() == State::Idle, "boot");
+          capture("idle");
+          mouse(SDL_MOUSEBUTTONDOWN, 350, 233);
+          break;
+        case 1:
+          mouse(SDL_MOUSEMOTION, 120, 233);
+          break;
+        case 2:
+          mouse(SDL_MOUSEBUTTONUP, 120, 233);
+          break;
+        case 6:
+          check(app.page() == Page::Settings && app.state() == State::Idle, "swipe without start");
+          capture("settings");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 137);
+          break;
+        case 7:
+          mouse(SDL_MOUSEMOTION, 335, 137);
+          break;
+        case 8:
+          mouse(SDL_MOUSEBUTTONUP, 335, 137);
+          break;
+        case 9:
+          check(app.settings().volume > 80 && app.page() == Page::Settings, "slider capture");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 400);
+          break;
+        case 10:
+          mouse(SDL_MOUSEBUTTONUP, 233, 400);
+          break;
+        case 14:
+          check(app.page() == Page::Info, "device information");
+          capture("info");
+          mouse(SDL_MOUSEBUTTONDOWN, 90, 233);
+          break;
+        case 15:
+          mouse(SDL_MOUSEMOTION, 360, 233);
+          break;
+        case 16:
+          mouse(SDL_MOUSEBUTTONUP, 360, 233);
+          break;
+        case 20:
+          check(app.page() == Page::Face, "swipe home");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 233);
+          break;
+        case 21:
+          mouse(SDL_MOUSEBUTTONUP, 233, 233);
+          break;
+        case 26:
+          check(app.state() == State::Listening, "tap to listen");
+          capture("listening");
+          break;
+        case 50:
+          check(app.state() == State::Thinking, "thinking");
+          capture("thinking");
+          break;
+        case 66:
+          check(app.state() == State::Speaking, "speech");
+          capture("speaking");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 233);
+          break;
+        case 67:
+          mouse(SDL_MOUSEBUTTONUP, 233, 233);
+          break;
+        case 69:
+          check(app.state() == State::Idle && !voice.running(), "interruption");
+          panel->process_key(SDLK_6, true);
+          break;
+        case 74:
+          check(app.state() == State::Sleeping, "sleep shortcut");
+          capture("sleeping");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 233);
+          break;
+        case 75:
+          mouse(SDL_MOUSEBUTTONUP, 233, 233);
+          break;
+        case 76:
+          check(app.state() == State::Idle, "wake without start");
+          panel->process_key(SDLK_7, true);
+          break;
+        case 81:
+          capture("muted");
+          panel->process_key(SDLK_8, true);
+          break;
+        case 86:
+          capture("disconnected");
+          panel->process_key(SDLK_9, true);
+          break;
+        case 91:
+          capture("error");
+          panel->process_key(SDLK_1, true);
+          break;
+        case 98:
+          capture("booting");
+          panel->process_key(SDLK_TAB, true);
+          break;
+        case 103:
+          mouse(SDL_MOUSEBUTTONDOWN, 250, 209);
+          break;
+        case 104:
+          mouse(SDL_MOUSEBUTTONUP, 250, 209);
+          break;
+        case 105:
+          mouse(SDL_MOUSEBUTTONDOWN, 213, 281);
+          break;
+        case 106:
+          mouse(SDL_MOUSEBUTTONUP, 213, 281);
+          break;
+        case 107:
+          mouse(SDL_MOUSEBUTTONDOWN, 312, 340);
+          break;
+        case 108:
+          mouse(SDL_MOUSEBUTTONUP, 312, 340);
+          break;
+        case 109:
+          mouse(SDL_MOUSEBUTTONDOWN, 154, 340);
+          break;
+        case 110:
+          mouse(SDL_MOUSEBUTTONUP, 154, 340);
+          break;
+        case 112:
+          check(app.state() == State::Muted, "microphone toggle");
+          ESP_LOGI("smoke", "Simulator checks passed");
+          std::exit(0);
+        }
+      },
+      115, display);
+}
+
+} // namespace mimo::smoke

@@ -1,0 +1,39 @@
+esphome:
+  name: mimo-simulator
+  loop_interval: 5ms
+  includes:
+    - simulator
+  on_boot:
+    - priority: 190
+      then:
+        - lambda: mimo::start_simulator(id(panel), id(stage));
+
+host:
+
+logger:
+  level: INFO
+
+packages:
+  display: !include modules/display.yaml
+
+lvgl:
+  byte_order: little_endian
+
+display:
+  - platform: sdl
+    id: panel
+    dimensions:
+      width: 466
+      height: 466
+    window_options:
+      position:
+        centered_on_display: 0
+    auto_clear_enabled: false
+    update_interval: never
+    snapshot_key: SDLK_F12
+
+touchscreen:
+  - platform: sdl
+    id: touch
+    display: panel
+    update_interval: 5ms

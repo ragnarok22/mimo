@@ -1,0 +1,116 @@
+#include "mimo/animation.h"
+#include "mimo/gesture.h"
+#include "mimo/settings.h"
+#include "simulated-voice.h"
+#include <cassert>
+#include <cstdio>
+
+using namespace mimo;
+
+static void interaction() {
+  Assistant a;
+  a.begin(0, false);
+  a.tick(1500, 0);
+  assert(a.state() == State::Disconnected);
+  assert(a.tap(1510) == Command::None);
+  a.connect(true, 1600);
+  assert(a.tap(1700) == Command::Start);
+  assert(a.state() == State::Listening);
+  a.progress(State::Thinking, 1800);
+  a.progress(State::Speaking, 1900);
+  a.progress(State::Thinking, 2000);
+  assert(a.state() == State::Speaking);
+  assert(a.tap(2100) == Command::Stop);
+  a.progress(State::Speaking, 2200);
+  a.progress(State::Error, 2250);
+  assert(a.state() == State::Idle);
+
+  a.tap(2300);
+  assert(a.connect(false, 2400) == Command::Stop);
+  a.progress(State::Idle, 2500);
+  assert(a.state() == State::Disconnected);
+  a.connect(true, 2600);
+  a.tap(2700);
+  a.progress(State::Error, 2800);
+  a.progress(State::Idle, 2900);
+  assert(a.state() == State::Error);
+  a.tick(6900, 30000);
+  assert(a.state() == State::Idle);
+}
+
+static void privacy_and_sleep() {
+  Assistant a;
+  a.begin(0, true);
+  a.connect(true, 100);
+  a.tick(1500, 10000);
+  assert(a.state() == State::Muted);
+  assert(a.tap(2000) == Command::None);
+  a.mute(false, 3000);
+  a.tap(4000);
+  a.tick(18000, 10000);
+  assert(a.state() == State::Listening);
+  assert(a.mute(true, 19000) == Command::Stop);
+  a.progress(State::Speaking, 20000);
+  a.tick(30000, 10000);
+  assert(a.state() == State::Sleeping);
+  a.connect(false, 31000);
+  assert(a.tap(32000) == Command::None && a.state() == State::Muted);
+  a.mute(false, 33000);
+  assert(a.state() == State::Disconnected);
+  a.connect(true, UINT32_MAX - 900);
+  a.tick(600, 1000);
+  assert(a.state() == State::Sleeping);
+  assert(a.tap(700) == Command::None && a.state() == State::Idle);
+  a.tick(999999, 0);
+  assert(a.state() == State::Idle);
+}
+
+static void gestures() {
+  Touch t;
+  t.press(10, 10, 0);
+  assert(t.release(10, 10, 100) == Gesture::None);
+  t.press(233, 233, 0);
+  t.move(310, 233);
+  assert(t.release(233, 233, 300) == Gesture::None);
+  t.press(233, 233, 0);
+  assert(t.release(90, 400, 300) == Gesture::None);
+  t.press(350, 230, 0);
+  assert(t.release(180, 265, 500) == Gesture::Left);
+  t.press(100, 245, 0);
+  assert(t.release(305, 260, 300) == Gesture::Right);
+  t.press(233, 233, 0);
+  assert(t.release(235, 240, 250) == Gesture::Tap);
+  assert(t.release(235, 240, 250) == Gesture::None);
+}
+
+static void simulation() {
+  SimulatedVoice voice;
+  voice.start(UINT32_MAX - 200);
+  assert(voice.phase(10) == State::Listening);
+  assert(voice.phase(2700) == State::Thinking);
+  assert(voice.phase(5000) == State::Speaking);
+  assert(voice.phase(8500) == State::Idle);
+  voice.start(9000);
+  voice.stop();
+  assert(voice.phase(12000) == State::Idle);
+
+  Animation face;
+  for (int t = 0; t < 500; t += 16)
+    face.update(State::Speaking, t, 1, 1);
+  assert(face.frame.open > 30);
+  for (int t = 500; t < 1000; t += 16)
+    face.update(State::Speaking, t, 1, 0);
+  assert(face.frame.open < 1);
+
+  Settings settings;
+  settings.timeout = 255;
+  assert(!settings.valid());
+}
+
+int main() {
+  interaction();
+  privacy_and_sleep();
+  gestures();
+  simulation();
+  std::puts("Mimo logic checks passed");
+}

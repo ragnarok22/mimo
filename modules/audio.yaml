@@ -1,0 +1,51 @@
+# One clock domain. Assist releases the mic before playing a mono PCM reply.
+i2s_audio:
+  id: audio_bus
+  i2s_mclk_pin: GPIO16
+  i2s_bclk_pin: GPIO9
+  i2s_lrclk_pin: GPIO45
+
+audio_adc:
+  - platform: es7210
+    address: 0x40
+    sample_rate: 16000
+    bits_per_sample: 16bit
+    mic_gain: 37.5dB
+
+microphone:
+  - platform: i2s_audio
+    id: mic
+    i2s_audio_id: audio_bus
+    adc_type: external
+    i2s_din_pin: GPIO10
+    sample_rate: 16000
+    bits_per_sample: 16bit
+    channel: left
+    pdm: false
+
+audio_dac:
+  - platform: es8311
+    id: codec
+    address: 0x18
+    sample_rate: 16000
+    bits_per_sample: 16bit
+    use_mclk: true
+
+speaker:
+  - platform: i2s_audio
+    id: output_speaker
+    i2s_audio_id: audio_bus
+    audio_dac: codec
+    dac_type: external
+    i2s_dout_pin: GPIO8
+    sample_rate: 16000
+    bits_per_sample: 16bit
+    channel: left
+    buffer_duration: 250ms
+    timeout: 300ms
+
+switch:
+  - platform: gpio
+    id: amplifier
+    pin: GPIO46
+    restore_mode: ALWAYS_OFF

@@ -1,0 +1,55 @@
+esphome:
+  on_boot:
+    - priority: 210
+      then:
+        - lambda: |-
+            mimo::app.on_command = [](mimo::Command command) {
+              if (command == mimo::Command::Start) {
+                if (id(assist).is_running()) {
+                  mimo::app.failed();
+                  return;
+                }
+                id(assist).request_start(false, true);
+              } else {
+                id(assist).request_stop();
+                id(output_speaker).stop();
+                id(amplifier).turn_off();
+              }
+            };
+            mimo::app.on_settings = [](const mimo::Settings& settings, bool sleeping) {
+              id(panel).set_brightness(sleeping ? 12 : settings.brightness * 255 / 100);
+              id(output_speaker).set_volume(settings.volume / 100.0f);
+              id(mic).set_mute_state(settings.muted);
+            };
+
+voice_assistant:
+  id: assist
+  microphone: mic
+  speaker: output_speaker
+  use_wake_word: false
+  noise_suppression_level: 2
+  on_client_connected:
+    - lambda: mimo::app.connected(true);
+  on_client_disconnected:
+    - lambda: mimo::app.connected(false);
+  on_listening:
+    - lambda: mimo::app.listening();
+  on_stt_vad_end:
+    - lambda: mimo::app.thinking();
+  on_stt_end:
+    - lambda: mimo::app.thinking();
+  on_tts_start:
+    - lambda: mimo::app.speaking();
+  on_tts_stream_start:
+    - lambda: mimo::app.speaking();
+  on_error:
+    - lambda: mimo::app.failed();
+
+# Run-end can precede the last audio samples. Wait for the component to drain.
+interval:
+  - interval: 50ms
+    then:
+      - lambda: |-
+          if (!id(assist).is_running()) mimo::app.finished();
+          const bool enable = mimo::app.is_speaking();
+          if (enable != id(amplifier).state) id(amplifier).control(enable);

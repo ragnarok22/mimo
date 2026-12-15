@@ -1,3 +1,44 @@
 # Mimo
 
-Your Home Assistant making memo on your hand
+Mimo is an experimental open-source voice companion for a 466 × 466 circular AMOLED. A tap starts a conversation; a second tap interrupts it. The eyes, mouth and settings are drawn in C++ with LVGL on both macOS and ESP32.
+
+![Native simulator captures: idle, listening, thinking and settings](assets/mimo.png)
+
+## Try it on an Apple Silicon Mac
+
+Install [Homebrew](https://brew.sh/) and the Xcode Command Line Tools (`xcode-select --install`), then:
+
+```sh
+git clone https://github.com/ragnarok22/mimo.git
+cd mimo
+make setup
+make dev
+```
+
+Setup installs missing `uv` and SDL2 tools via Homebrew, syncs the locked Python environment and generates local credentials for firmware builds. The first compilation downloads LVGL. The simulator runs locally without a board, microphone, network service or Home Assistant.
+
+Click the face to try a simulated conversation. Drag left to open settings, then right to return. Press **1–9** for individual expressions, **Space** to talk or interrupt, and **Tab** for settings. See the [simulator guide](docs/SIMULATOR.md) for the full controls.
+
+## Device
+
+The firmware targets the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with ESP-IDF and ESPHome's official Voice Assistant component. Configure Wi-Fi in `secrets.yaml` and follow the [hardware guide](docs/HARDWARE.md) before flashing. Real voice requests require Home Assistant with an Assist pipeline.
+
+**Status:** native simulator and ESP32 builds verified on Apple Silicon. Panel orientation, power, audio, provisioning, OTA and live Assist behavior still require physical validation. The similarly named **1.75** has different wiring.
+
+| Command | Purpose |
+| --- | --- |
+| `make setup` | Install development dependencies and initialize secrets |
+| `make dev` | Build and run the native simulator |
+| `make simulator` | Compile the simulator only |
+| `make build` | Build factory and OTA firmware |
+| `make flash` | Build and flash over USB |
+| `make ota` | Build and update over Wi-Fi |
+| `make logs` | Open serial or network logs |
+| `make test` | Run C++ logic and transition tests |
+| `make smoke` | Exercise real SDL input, LVGL rendering and preference restoration |
+| `make lint` | Check formatting, C++ syntax and both ESPHome configurations |
+| `make clean` | Remove build outputs |
+
+[Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+
+Mimo is independent and community-developed. Original sources are [MIT licensed](LICENSE). For reference projects and the licenses of linked runtimes, see [third-party notices](THIRD_PARTY_NOTICES.md).

@@ -1,0 +1,12 @@
+[project]
+name = "mimo"
+version = "0.1.0"
+requires-python = ">=3.12,<3.13"
+dependencies = ["esphome==2026.11.3"]
+
+[dependency-groups]
+dev = ["clang-format>=20,<22"]
+
+# Upstream cryptography requirements conflict on Intel macOS.
+[tool.uv]
+environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'", "sys_platform == 'linux'"]

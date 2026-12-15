@@ -1,0 +1,88 @@
+esp32:
+  variant: esp32s3
+  flash_size: 32MB
+  cpu_frequency: 240MHz
+  framework:
+    type: esp-idf
+    advanced:
+      # Two OTA slots on 32 MB flash require ESP-IDF's large flash support.
+      enable_idf_experimental_features: true
+      nvs_cache_in_psram: true
+    sdkconfig_options:
+      CONFIG_ESP32S3_DATA_CACHE_64KB: "y"
+      CONFIG_ESP32S3_DATA_CACHE_LINE_64B: "y"
+
+psram:
+  mode: octal
+  speed: 80MHz
+  ignore_not_found: false
+
+i2c:
+  sda: GPIO15
+  scl: GPIO14
+  frequency: 400kHz
+
+spi:
+  type: quad
+  clk_pin: GPIO38
+  data_pins: [GPIO4, GPIO5, GPIO6, GPIO7]
+
+# The non-C preset uses GPIO39 for reset. The 1.75C uses GPIO1.
+display:
+  - platform: mipi_spi
+    id: panel
+    model: CO5300
+    bus_mode: quad
+    data_rate: 80MHz
+    cs_pin: GPIO12
+    reset_pin: GPIO1
+    dimensions:
+      width: 466
+      height: 466
+      offset_width: 6
+    brightness: 180
+    auto_clear_enabled: false
+    update_interval: never
+
+touchscreen:
+  - platform: cst9220  # Also supports the CST9217.
+    id: touch
+    display: panel
+    address: 0x5A
+    interrupt_pin:
+      number: GPIO11
+      mode: INPUT_PULLUP
+    reset_pin: GPIO2
+    transform:
+      mirror_x: true
+      mirror_y: true
+
+i2c_device:
+  id: pmic
+  address: 0x34
+
+binary_sensor:
+  - platform: gpio
+    id: push_to_talk
+    pin:
+      number: GPIO0
+      mode: INPUT_PULLUP
+      inverted: true
+    filters:
+      - delayed_on: 30ms
+    on_press:
+      - lambda: mimo::app.tap();
+  - platform: template
+    name: USB power
+    device_class: power
+    entity_category: diagnostic
+    id: usb_power
+
+interval:
+  - interval: 10s
+    then:
+      - lambda: |-
+          // AXP2101 STATUS1.VBUS_GOOD. Leave charger and rail defaults intact.
+          uint8_t status;
+          if (id(pmic).read_byte(0x00, &status))
+            id(usb_power).publish_state((status & 0x20) != 0);

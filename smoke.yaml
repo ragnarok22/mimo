@@ -1,0 +1,12 @@
+packages:
+  simulator: !include simulator.yaml
+
+esphome:
+  name: mimo-check
+  includes:
+    - tests/simulator-smoke.h
+  on_boot:
+    - priority: 180
+      then:
+        - delay: 2s
+        - lambda: mimo::smoke::run(id(panel));

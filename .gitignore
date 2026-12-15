@@ -1,0 +1,7 @@
+.esphome/
+.venv/
+.build/
+secrets.yaml
+__pycache__/
+.DS_Store
+*.bmp
