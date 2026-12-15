@@ -6,5 +6,7 @@ __pycache__/
 .DS_Store
 *.bmp
 
+.env
+
 # Desktop-only Home Assistant credentials
 voice.local.toml
