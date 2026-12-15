@@ -1,0 +1,9 @@
+packages:
+  board: !include ../boards/waveshare-175c.yaml
+  audio: !include audio.yaml
+  voice: !include voice.yaml
+  display: !include display.yaml
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+  level: INFO

@@ -31,6 +31,8 @@ ESPHome warns about strapping pins GPIO0, GPIO45 and GPIO46. These are fixed boa
 
 ## First installation
 
+These steps install the personal profile. For a device you plan to give someone, follow the [QR setup guide](SETUP.md#prepare-a-unit-over-usb) and use only the flash identification check below.
+
 1. Run `make setup`. Edit `wifi_ssid` and `wifi_password` in the generated `secrets.yaml` for a 2.4 GHz network. Keep the random `api_key` and `fallback_password`. `secrets.example.yaml` documents the keys; the generator replaces its placeholders. Back up the local file for future updates.
 2. Connect the board and identify its port, for example with `ls /dev/cu.usbmodem*`. Substitute the actual path:
 

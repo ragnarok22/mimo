@@ -5,11 +5,14 @@
 #include "face.h"
 #include "gesture.h"
 #include "settings-view.h"
+#include "setup-view.h"
 
 namespace mimo {
 
 class App {
 public:
+  void (*on_reset)() = nullptr;
+  void (*on_restart)() = nullptr;
   void (*on_command)(Command) = nullptr;
   void (*on_settings)(const Settings&, bool) = nullptr;
   const char* device = "Waveshare 1.75C";
@@ -40,7 +43,48 @@ public:
     frame();
   }
 
+  Identity& identity() { return setup_.identity; }
+  Step setup_step() const { return setup_.step; }
+
+  // Borrow the portal's boot-lifetime buffer or the simulator's static fixture.
+  // The caller keeps it valid for both the QR and the manual setup screen.
+  void setup_start(lv_obj_t* qr, const char* password) {
+    page_ = Page::Face;
+    offset_ = slide_from_ = 0;
+    dragging_ = -1;
+    setup_qr_ = qr;
+    setup_password_ = password;
+    setup_.step = Step::Waiting;
+    setup_changed();
+  }
+
+  void setup_status(bool portal, bool joining, bool retry) {
+    const auto before = setup_.step;
+    setup_.status(portal, joining, retry);
+    if (before != setup_.step)
+      setup_changed();
+  }
+
+  void setup_link(const char* address) {
+    if (!setup_.active())
+      return;
+    setup_.link(address);
+    setup_.assist(assistant_.online());
+    setup_changed();
+  }
+
+  void setup_expired() {
+    if (setup_.active() && setup_.step != Step::Ready) {
+      setup_.step = Step::Expired;
+      setup_changed();
+    }
+  }
+
   void connected(bool online) {
+    const auto before = setup_.step;
+    setup_.assist(online);
+    if (before != setup_.step)
+      setup_changed();
     dispatch(assistant_.connect(online, lv_tick_get()));
     if (surface_)
       lv_obj_invalidate(surface_);
@@ -57,16 +101,20 @@ public:
   const Settings& settings() const { return settings_; }
 
   void preview(State state) {
+    if (setup_.active())
+      return;
     navigate(Page::Face);
     assistant_.preview(state, lv_tick_get());
   }
 
   void tap() {
-    if (surface_)
+    if (surface_ && !setup_.active())
       dispatch(assistant_.tap(lv_tick_get()));
   }
 
   void navigate(Page page) {
+    if (setup_.active())
+      return;
     assistant_.activity(lv_tick_get());
     if (page == page_)
       return;
@@ -79,6 +127,71 @@ public:
   }
 
 private:
+  void setup_changed() {
+    touch_.down = false;
+    reset_hold_ = false;
+    assistant_.activity(lv_tick_get());
+#if LV_USE_QRCODE
+    if (setup_qr_) {
+      const bool scan = setup_.step == Step::Scan || setup_.step == Step::Retry;
+      if (scan) {
+        // Both fields are restricted to ASCII letters, digits and hyphens.
+        char payload[96];
+        std::snprintf(payload, sizeof(payload), "WIFI:T:WPA;S:%s;P:%s;;", setup_.identity.network,
+                      setup_password_);
+        lv_qrcode_set_quiet_zone(setup_qr_, true);
+        if (lv_qrcode_update(setup_qr_, payload, std::strlen(payload)) != LV_RESULT_OK)
+          setup_.step = Step::Help;
+      }
+      lv_obj_set_hidden(setup_qr_, !scan || setup_.step == Step::Help);
+    }
+#endif
+    if (surface_)
+      lv_obj_invalidate(surface_);
+  }
+
+  void setup_tap(int x, int y) {
+    const bool button = x >= 110 && x <= 356 && y >= 328 && y <= 401;
+    switch (setup_.step) {
+    case Step::Scan:
+    case Step::Retry:
+      if (y >= 385)
+        setup_.step = Step::Help;
+      break;
+    case Step::Help:
+      if (button)
+        setup_.step = Step::Scan;
+      break;
+    case Step::Ready:
+      if (button)
+        setup_.step = Step::Off;
+      break;
+    case Step::Expired:
+      if (button && on_restart)
+        on_restart();
+      break;
+    case Step::Link:
+      if (button && on_reset)
+        confirm_reset();
+      break;
+    case Step::Reset:
+      if (button) {
+        setup_.step = reset_from_;
+        setup_.assist(assistant_.online());
+      }
+      break;
+    default:
+      return;
+    }
+    setup_changed();
+  }
+
+  void confirm_reset() {
+    reset_from_ = setup_.step;
+    setup_.step = Step::Reset;
+    setup_changed();
+  }
+
   void dispatch(Command command) {
     if (on_command && command != Command::None)
       on_command(command);
@@ -103,7 +216,17 @@ private:
 
   void frame() {
     const auto now = lv_tick_get();
-    assistant_.tick(now, touch_.down ? 0 : settings_.sleep_ms());
+    assistant_.tick(now, touch_.down || setup_.active() ? 0 : settings_.sleep_ms());
+    if (setup_.active()) {
+      if (now / 100 != setup_frame_) {
+        setup_frame_ = now / 100;
+        constexpr lv_area_t eyes{172, 20, 294, 110};
+        lv_obj_invalidate_area(surface_, &eyes);
+        if (setup_.step == Step::Waiting || setup_.step == Step::Joining || reset_hold_)
+          lv_obj_invalidate(surface_);
+      }
+      return;
+    }
     if (sleeping_ != (state() == State::Sleeping)) {
       if (state() == State::Sleeping && page_ != Page::Face) {
         page_ = Page::Face;
@@ -128,13 +251,21 @@ private:
   }
 
   void draw(lv_layer_t* layer) const {
+    if (setup_.active()) {
+      SetupView::draw(Paint(layer, 0), setup_, setup_password_, lv_tick_get());
+      if (reset_hold_)
+        Paint(layer, 0).pill(233, 318,
+                             std::min<uint32_t>(210u, (lv_tick_get() - reset_since_) * 210 / 3000),
+                             4, lv_color_hex(0xff9980));
+      return;
+    }
     if (offset_ < 466)
       draw_face(Paint(layer, -offset_), animation_);
     for (Page page : {Page::Settings, Page::Info}) {
       const int dx = static_cast<int>(page) * 466 - offset_;
       if (std::abs(dx) < 466)
         SettingsView::draw(Paint(layer, dx), page, settings_, assistant_.online(), device, provider,
-                           dragging_);
+                           dragging_, on_reset ? setup_.identity.name : nullptr);
     }
   }
 
@@ -150,11 +281,44 @@ private:
       draw(lv_event_get_layer(event));
       return;
     }
+    if (code == LV_EVENT_PRESS_LOST && setup_.active()) {
+      reset_hold_ = false;
+      touch_.down = false;
+      lv_obj_invalidate(surface_);
+      return;
+    }
     if (code != LV_EVENT_PRESSED && code != LV_EVENT_PRESSING && code != LV_EVENT_RELEASED)
       return;
     lv_point_t point;
     lv_indev_get_point(lv_event_get_indev(event), &point);
     const auto now = lv_tick_get();
+    if (setup_.active()) {
+      if (code == LV_EVENT_PRESSED) {
+        touch_.press(point.x, point.y, now);
+        reset_hold_ = setup_.step == Step::Reset && point.x >= 105 && point.x <= 361 &&
+                      point.y >= 264 && point.y <= 322;
+        reset_since_ = now;
+      } else if (code == LV_EVENT_PRESSING) {
+        touch_.move(point.x, point.y);
+        if (reset_hold_ &&
+            (std::abs(point.x - touch_.start_x) > 14 || std::abs(point.y - touch_.start_y) > 14)) {
+          reset_hold_ = false;
+          lv_obj_invalidate(surface_);
+        } else if (reset_hold_ && now - reset_since_ >= 3000) {
+          reset_hold_ = false;
+          touch_.down = false;
+          if (on_reset)
+            on_reset();
+        }
+      } else {
+        if (reset_hold_)
+          lv_obj_invalidate(surface_);
+        reset_hold_ = false;
+        if (touch_.release(point.x, point.y, now) == Gesture::Tap)
+          setup_tap(point.x, point.y);
+      }
+      return;
+    }
     if (code == LV_EVENT_PRESSED) {
       if (offset_ != destination())
         return;
@@ -192,7 +356,9 @@ private:
 
   void settings_tap(int x, int y) {
     if (page_ == Page::Info) {
-      if ((x < 165 && y < 99) || (y >= 330 && y <= 400 && x >= 140 && x <= 326))
+      if (on_reset && y >= 330 && y <= 400 && x >= 140 && x <= 326 && !assistant_.active())
+        confirm_reset();
+      else if ((x < 165 && y < 99) || (y >= 330 && y <= 400 && x >= 140 && x <= 326))
         navigate(Page::Settings);
     } else if (x < 165 && y < 96) {
       navigate(Page::Face);
@@ -210,6 +376,12 @@ private:
     lv_obj_invalidate(surface_);
   }
 
+  Onboarding setup_;
+  Step reset_from_ = Step::Off;
+  lv_obj_t* setup_qr_ = nullptr;
+  const char* setup_password_ = nullptr;
+  bool reset_hold_ = false;
+  uint32_t reset_since_ = 0, setup_frame_ = 0;
   Assistant assistant_;
   Animation animation_;
   float amplitude_ = -1;

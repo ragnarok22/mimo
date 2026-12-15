@@ -3,6 +3,7 @@
 #include "assist-bridge.h"
 #include "esphome/components/sdl/sdl_esphome.h"
 #include "mimo/app.h"
+#include "setup-preview.h"
 #include "simulated-voice.h"
 
 namespace mimo {
@@ -56,7 +57,7 @@ inline void simulate(lv_timer_t*) {
     app.set_amplitude(SimulatedVoice::amplitude(now));
 }
 
-inline void start_simulator(esphome::sdl::Sdl* panel, lv_obj_t* stage) {
+inline void start_simulator(esphome::sdl::Sdl* panel, lv_obj_t* stage, lv_obj_t* qr) {
   app.device = "Desktop simulator";
   lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x202c36), 0);
   lv_obj_set_style_radius(stage, LV_RADIUS_CIRCLE, 0);
@@ -77,7 +78,10 @@ inline void start_simulator(esphome::sdl::Sdl* panel, lv_obj_t* stage) {
   } else {
     ESP_LOGI("mimo", "1-9 expressions | Space talk/stop | Tab settings | Esc face | F12 snapshot");
     app.provider = "Simulated voice";
-    app.connected(true);
+    if (std::getenv("MIMO_SETUP"))
+      preview::attach(panel, qr);
+    else
+      app.connected(true);
     app.on_command = [](Command command) {
       if (command == Command::Start)
         voice.start(lv_tick_get());

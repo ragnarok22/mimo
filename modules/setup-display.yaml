@@ -1,0 +1,8 @@
+lvgl:
+  widgets:
+    - qrcode:
+        id: setup_qr
+        align: CENTER
+        size: 240
+        hidden: true
+        clickable: false

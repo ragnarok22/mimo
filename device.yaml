@@ -3,12 +3,5 @@ esphome:
   friendly_name: Mimo
 
 packages:
-  board: !include boards/waveshare-175c.yaml
+  hardware: !include modules/hardware.yaml
   network: !include modules/network.yaml
-  audio: !include modules/audio.yaml
-  voice: !include modules/voice.yaml
-  display: !include modules/display.yaml
-
-logger:
-  hardware_uart: USB_SERIAL_JTAG
-  level: INFO

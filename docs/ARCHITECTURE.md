@@ -1,9 +1,9 @@
 # Architecture
 
-Both entry points import `modules/display.yaml`. ESPHome creates the LVGL screen, display buffer and input device; `mimo::App` mounts a single drawing surface on its `stage` object. ESPHome copies the included headers into its generated C++ project. Edits belong in `components/mimo/`, never in `.esphome/`.
+All three entry points import `modules/display.yaml`. ESPHome creates the LVGL screen, display buffer and input device; `mimo::App` mounts a single drawing surface on its `stage` object. ESPHome copies the included headers into its generated C++ project. Edits belong in `components/mimo/`, never in `.esphome/`.
 
 ```text
-simulator.yaml                           device.yaml
+simulator.yaml                           device.yaml / factory.yaml
 SDL2 display + mouse                     CO5300 + CST9217 + BOOT
 simulator/desktop.h                      modules/voice.yaml
 simulator/simulated-voice.h              ESPHome voice_assistant
@@ -49,3 +49,12 @@ The simulator generates syllables and pauses. Hardware uses the direct ESPHome `
 - `simulator/assist-bridge.h` polls on the LVGL thread. Each three-byte frame contains an operation, turn number and value. Start, stop and volume travel to the helper. Connection, thinking, playback level, completion and error travel back. The turn number rejects old events after cancellation.
 - `voice/assist.py` authenticates with the Home Assistant WebSocket, assigns increasing request IDs, and streams mono 16 kHz signed PCM prefixed by the run's binary handler. Only events belonging to the current run reach its queue. Cancellation closes the audio device and unsubscribes. TTS URLs are restricted to the same origin, with redirects disabled.
 - `voice/audio.py` owns the default audio devices. Audio callbacks hand PCM or RMS levels to the asyncio loop. Actual playback drives the speaking state until the output buffer drains. Neither a WebSocket run-end nor a synthetic timer determines the end of speech.
+
+
+## First boot
+
+`device.yaml` and `factory.yaml` include the same `modules/hardware.yaml`. Only the factory profile replaces ESPHome's default captive portal with `factory/components/captive_portal`. ESPHome owns the radio, access point lifetime, settings storage and native API key. The component serves the embedded HTML, lists scan results and defers connection requests to the main loop. The on-connect callback verifies the selected SSID before persisting credentials.
+
+`onboarding.h` models first boot independently of LVGL. `setup-view.h` renders the current step. `app.h` handles the QR widget, touch input and gating voice activation until the user finishes setup. The stable nickname is derived from the node suffix. Discovery uses ESPHome's original name.
+
+`scripts/preview-setup.py` serves the exact same page on loopback with sample data. A private socket pair sends single-character events to `simulator/setup-preview.h`. This path cannot configure Wi-Fi or talk to Home Assistant.

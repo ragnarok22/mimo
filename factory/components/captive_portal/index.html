@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0a151d" />
+    <title>Mimo · Wi-Fi</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --bg: #0a151d;
+        --surface: #11242e;
+        --line: #233d47;
+        --muted: #a5bcc4;
+        --ink: #f1faff;
+        --aqua: #6bf4e6;
+      }
+      body {
+        margin: 0;
+        min-height: 100svh;
+        background: radial-gradient(ellipse 250px 165px at 50% 90px, #143840, transparent), var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.46 -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          sans-serif;
+      }
+      main {
+        width: min(100%, 460px);
+        margin: auto;
+        padding: max(20px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom));
+      }
+      header,
+      .row,
+      .field,
+      label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      header {
+        font-weight: 750;
+        letter-spacing: -0.6px;
+        font-size: 21px;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+        border: 0;
+        background: none;
+        min-width: 0;
+      }
+      button {
+        cursor: pointer;
+        touch-action: manipulation;
+        padding: 0;
+      }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--aqua);
+        outline-offset: 2px;
+      }
+      button:disabled {
+        opacity: 0.48;
+        cursor: default;
+      }
+      header button {
+        font-size: 13px;
+        font-weight: 600;
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        padding: 7px 15px;
+        color: var(--muted);
+      }
+      .face {
+        margin: 3px auto 14px;
+        width: 94px;
+        height: 69px;
+        position: relative;
+      }
+      .face:before,
+      .face:after {
+        content: "";
+        position: absolute;
+        top: 5px;
+        width: 17px;
+        height: 34px;
+        background: linear-gradient(#9ffff3, #1cdbfa);
+        border-radius: 20px;
+        box-shadow: 0 0 16px #20dbfa40;
+        animation: blink 5s infinite;
+      }
+      .face:before {
+        left: 14px;
+      }
+      .face:after {
+        right: 14px;
+      }
+      .face i {
+        display: block;
+        position: absolute;
+        left: 34px;
+        bottom: 4px;
+        border: 4px solid var(--aqua);
+        width: 26px;
+        height: 13px;
+        border-top: none;
+        border-radius: 0 0 24px 24px;
+      }
+      @keyframes blink {
+        0%,
+        45%,
+        49%,
+        100% {
+          transform: scaleY(1);
+        }
+        47% {
+          transform: scaleY(0.14);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .face:before,
+        .face:after {
+          animation: none;
+        }
+      }
+      h1,
+      h2,
+      p {
+        text-align: center;
+        margin: 0;
+      }
+      h1,
+      h2 {
+        letter-spacing: -1px;
+        font-size: 28px;
+        line-height: 1.2;
+        font-weight: 690;
+      }
+      p {
+        color: var(--muted);
+        font-size: 15px;
+        margin: 9px 0 24px;
+      }
+      #intro {
+        max-width: 330px;
+        margin: 8px auto 24px;
+      }
+      label,
+      .section {
+        font-size: 14px;
+        font-weight: 620;
+        margin: 18px 0 9px;
+      }
+      .list,
+      .field,
+      #manual {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 17px;
+        overflow: hidden;
+      }
+      .list {
+        max-height: 242px;
+        overflow: auto;
+      }
+      .row {
+        color: var(--ink);
+        text-align: left;
+        padding: 14px 16px;
+        width: 100%;
+        min-height: 53px;
+      }
+      .row + .row {
+        border-top: 1px solid var(--line);
+      }
+      .row[aria-pressed="true"] {
+        color: var(--aqua);
+        background: #15383c;
+      }
+      .row span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        flex: 1;
+      }
+      .row[aria-pressed="true"]:after {
+        content: "";
+        height: 11px;
+        width: 6px;
+        transform: rotate(43deg);
+        border: solid currentColor;
+        border-width: 0 2px 2px 0;
+        margin: 0 4px;
+      }
+      svg {
+        width: 20px;
+        height: 20px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+      .lock {
+        width: 16px;
+        color: var(--muted);
+      }
+      .field:focus-within {
+        border-color: var(--aqua);
+      }
+      .field input,
+      #manual {
+        padding: 15px 16px;
+        width: 100%;
+      }
+      .field button {
+        flex-shrink: 0;
+      }
+      .field input:focus {
+        outline: none;
+      }
+      .field button {
+        padding: 14px;
+        color: var(--aqua);
+        font-size: 14px;
+      }
+      #manual {
+        margin-top: 9px;
+      }
+      #manualToggle {
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--aqua);
+        min-height: 32px;
+      }
+      .primary {
+        display: block;
+        width: 100%;
+        font-weight: 700;
+        margin: 22px auto 0;
+        border-radius: 36px;
+        background: var(--aqua);
+        color: #06272b;
+        padding: 16px;
+      }
+      .primary:active {
+        background: #3fd8c9;
+      }
+      #note,
+      #demo {
+        font-size: 13px;
+        margin: 14px auto;
+        text-align: center;
+        color: var(--muted);
+      }
+      #demo {
+        color: #ffcf99;
+      }
+      #error {
+        color: #ffaf95;
+        font-size: 14px;
+        margin: 12px 0 0;
+        text-align: left;
+      }
+      #next {
+        margin-top: 30px;
+      }
+      #next p {
+        font-size: 17px;
+        line-height: 1.55;
+      }
+      #next strong {
+        color: var(--aqua);
+        display: block;
+        text-align: center;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header><span>mimo</span><button type="button" id="language">Español</button></header>
+      <div class="face" aria-hidden="true"><i></i></div>
+      <h1 id="hello">Mimo</h1>
+      <p id="intro"></p>
+      <p id="demo" hidden></p>
+      <form id="form" method="post" autocomplete="off">
+        <div class="row section" style="padding: 0; min-height: 32px">
+          <span id="netLabel"></span><button type="button" id="manualToggle"></button>
+        </div>
+        <div id="networks" class="list" role="group" aria-labelledby="netLabel"></div>
+        <input
+          id="manual"
+          maxlength="32"
+          autocorrect="off"
+          autocapitalize="none"
+          spellcheck="false"
+          aria-labelledby="netLabel"
+          hidden
+        />
+        <div id="security">
+          <label for="password" id="passwordLabel"></label>
+          <div class="field">
+            <input id="password" type="password" autocomplete="new-password" maxlength="63" required />
+            <button id="visibility" type="button"></button>
+          </div>
+        </div>
+        <p role="alert" id="error" hidden></p>
+        <button class="primary" id="connect" disabled></button>
+        <p id="note"></p>
+      </form>
+      <section id="next" aria-live="polite" hidden>
+        <h2 id="nextTitle"></h2>
+        <p id="nextText"></p>
+        <strong id="device"></strong>
+        <button class="primary" id="previewTap" type="button" hidden></button>
+      </section>
+    </main>
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const strings = {
+        en: {
+          hi: "Hi, I’m ",
+          intro: "Choose the 2.4 GHz Wi-Fi network I’ll use to reach Home Assistant.",
+          netLabel: "Your Wi-Fi",
+          other: "Other network",
+          list: "Choose from list",
+          manual: "Network name",
+          passwordLabel: "Wi-Fi password",
+          show: "Show",
+          hide: "Hide",
+          connect: "Connect to Wi-Fi",
+          note: "Your password goes directly to Mimo over its temporary Wi-Fi network.",
+          demo: "Preview only · Sample networks and passwords",
+          scan: "Looking for networks…",
+          bad: "Check the network name and password, then try again.",
+          offline: "Reconnect to Mimo’s network and reload this page.",
+          joining: "Connecting…",
+          handoff: "Check Mimo’s screen",
+          after:
+            "When Wi-Fi connects, return your phone to your home network. Open Home Assistant → Settings → Devices & services and add the discovered ESPHome device.",
+          add: "Simulate adding to Home Assistant",
+          ready: "Now tap my face",
+          ask: "Try asking “What time is it?”",
+          again: "Restart preview",
+          invalid: "Use a network name up to 32 bytes and a password of 8 to 63 bytes.",
+        },
+        es: {
+          hi: "Hola, soy ",
+          intro: "Elige la red Wi-Fi de 2,4 GHz que usaré para conectarme a Home Assistant.",
+          netLabel: "Tu red Wi-Fi",
+          other: "Otra red",
+          list: "Ver redes",
+          manual: "Nombre de la red",
+          passwordLabel: "Contraseña del Wi-Fi",
+          show: "Mostrar",
+          hide: "Ocultar",
+          connect: "Conectar al Wi-Fi",
+          note: "La contraseña se envía directamente a Mimo por su red Wi-Fi temporal.",
+          demo: "Simulación · Redes y contraseñas de prueba",
+          scan: "Buscando redes…",
+          bad: "Revisa el nombre de la red y la contraseña e inténtalo de nuevo.",
+          offline: "Vuelve a conectarte a la red de Mimo y recarga esta página.",
+          joining: "Conectando…",
+          handoff: "Mira la pantalla de Mimo",
+          after:
+            "Cuando se conecte, vuelve a la red de casa en tu móvil. Abre Home Assistant → Ajustes → Dispositivos y servicios y añade el dispositivo ESPHome detectado.",
+          add: "Simular alta en Home Assistant",
+          ready: "Ahora toca mi cara",
+          ask: "Prueba a preguntarme «¿Qué hora es?»",
+          again: "Reiniciar simulación",
+          invalid: "Usa un nombre de red de hasta 32 bytes y una contraseña de 8 a 63 bytes.",
+        },
+      };
+      let lang = navigator.language.startsWith("es") ? "es" : "en",
+        name = "Mimo",
+        manual = false,
+        selected = null;
+      let preview = false,
+        phase = "form",
+        loaded = false,
+        timer,
+        errorKey = "";
+      const t = (key) => strings[lang][key];
+      const put = (id, value) => ($(id).textContent = value);
+      const headers = { "X-Mimo-Setup": "1" };
+      const mock = (key) => fetch("/" + key, { method: "POST", headers });
+      function render() {
+        document.documentElement.lang = lang;
+        put("language", lang === "es" ? "English" : "Español");
+        for (const id of ["intro", "netLabel", "passwordLabel", "connect", "note", "demo"]) put(id, t(id));
+        put("hello", t("hi") + name);
+        put("manualToggle", t(manual ? "list" : "other"));
+        $("manual").placeholder = t("manual");
+        put("visibility", t($("password").type === "password" ? "show" : "hide"));
+        $("manual").hidden = !manual;
+        $("networks").hidden = manual;
+        $("security").hidden = !manual && selected?.locked === false;
+        $("password").required = !$("security").hidden && !manual;
+        $("password").readOnly = preview;
+        $("demo").hidden = !preview;
+        $("note").hidden = preview;
+        $("error").hidden = !errorKey;
+        put("error", errorKey ? t(errorKey) : "");
+        $("form").hidden = phase !== "form";
+        $("next").hidden = phase === "form";
+        $("hello").hidden = $("intro").hidden = phase !== "form";
+        $("connect").disabled = !loaded || !(manual ? $("manual").value : selected);
+        put("nextTitle", t(phase === "ready" ? "ready" : phase === "joining" ? "joining" : "handoff"));
+        put("nextText", t(phase === "ready" ? "ask" : "after"));
+        $("device").hidden = phase === "ready";
+        $("previewTap").hidden = !preview || phase === "joining";
+        put("previewTap", t(phase === "ready" ? "again" : "add"));
+      }
+      function selectNetwork(item, element) {
+        selected = item;
+        errorKey = "";
+        for (const row of $("networks").children)
+          row.setAttribute("aria-pressed", row === element ? "true" : "false");
+        $("password").value = preview && item.locked ? "demo-only" : "";
+        $("password").type = "password";
+        render();
+      }
+      function list(items) {
+        const root = $("networks");
+        root.replaceChildren();
+        for (const item of items) {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = "row";
+          row.setAttribute("aria-pressed", "false");
+          row.innerHTML =
+            '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 8q10-8 20 0M5.5 12q6.5-5 13 0M9 16q3-2.5 6 0M12 20h.01"/></svg><span></span>';
+          row.querySelector("span").textContent = item.ssid;
+          if (item.locked)
+            row.insertAdjacentHTML(
+              "beforeend",
+              '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>',
+            );
+          row.onclick = () => selectNetwork(item, row);
+          root.appendChild(row);
+        }
+      }
+      async function load() {
+        try {
+          const response = await fetch("/networks", { cache: "no-store" });
+          if (!response.ok) throw Error();
+          const data = await response.json();
+          if (!loaded) {
+            loaded = true;
+            preview = !!data.preview;
+            name = data.device.split("-")[0];
+            put("device", "Mimo " + data.device.split("-").pop());
+            if (data.status === "retry") errorKey = "bad";
+            if (data.status === "joining") phase = "joining";
+          }
+          if (data.status === "retry" && phase === "joining") {
+            phase = "form";
+            errorKey = "bad";
+            $("password").value = "";
+          }
+          if (!selected && data.networks.length) list(data.networks);
+          if (!selected && !data.networks.length) put("networks", t("scan"));
+          render();
+          if (phase === "joining" || (!data.networks.length && !selected && !manual))
+            timer = setTimeout(load, 1700);
+        } catch {
+          if (phase === "joining") phase = "handoff";
+          else errorKey = "offline";
+          render();
+        }
+      }
+      $("language").onclick = () => {
+        lang = lang === "es" ? "en" : "es";
+        render();
+      };
+      $("visibility").onclick = () => {
+        $("password").type = $("password").type === "password" ? "text" : "password";
+        render();
+      };
+      $("manualToggle").onclick = () => {
+        manual = !manual;
+        errorKey = "";
+        $("password").type = "password";
+        $("password").value = preview ? "demo-only" : "";
+        render();
+        if (manual) $("manual").focus();
+        else if (!selected) {
+          clearTimeout(timer);
+          load();
+        }
+      };
+      $("manual").oninput = render;
+      $("previewTap").onclick = async () => {
+        if (phase === "ready") {
+          await mock("r");
+          location.reload();
+          return;
+        }
+        await mock("a");
+        phase = "ready";
+        render();
+      };
+      $("form").onsubmit = async (event) => {
+        event.preventDefault();
+        if (!loaded || phase !== "form") return;
+        const ssid = manual ? $("manual").value : selected?.ssid;
+        const password = $("security").hidden ? "" : $("password").value;
+        const length = (s) => new TextEncoder().encode(s).length;
+        if (!ssid || length(ssid) > 32 || (password && (length(password) < 8 || length(password) > 63))) {
+          errorKey = "invalid";
+          render();
+          return;
+        }
+        clearTimeout(timer);
+        phase = "joining";
+        errorKey = "";
+        render();
+        try {
+          if (preview) {
+            await mock("j");
+            await new Promise((resolve) => setTimeout(resolve, 1200));
+            await mock("w");
+            phase = "handoff";
+            render();
+            return;
+          }
+          const reply = await fetch("/join", {
+            method: "POST",
+            headers,
+            body: new URLSearchParams({ ssid, password }),
+          });
+          if (!reply.ok) {
+            errorKey = "bad";
+            phase = "form";
+            render();
+            return;
+          }
+          $("password").value = "";
+          timer = setTimeout(load, 1600);
+        } catch {
+          phase = "handoff";
+          render();
+        }
+      };
+      render();
+      load();
+    </script>
+  </body>
+</html>

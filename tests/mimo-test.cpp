@@ -1,5 +1,6 @@
 #include "mimo/animation.h"
 #include "mimo/gesture.h"
+#include "mimo/onboarding.h"
 #include "mimo/settings.h"
 #include "simulated-voice.h"
 #include <cassert>
@@ -107,7 +108,33 @@ static void simulation() {
   assert(!settings.valid());
 }
 
+static void onboarding() {
+  Onboarding o;
+  o.identity.assign("mimo-voice-ab1234");
+  assert(std::strcmp(o.identity.network, "Cloudy-ab1234") == 0);
+  assert(std::strcmp(o.identity.device, "Mimo ab1234") == 0);
+  o.status(true, false, false);
+  assert(!o.active());
+  o.step = Step::Waiting;
+  o.status(true, false, false);
+  assert(o.step == Step::Scan);
+  o.status(true, true, false);
+  assert(o.step == Step::Joining);
+  o.status(true, false, true);
+  assert(o.step == Step::Retry);
+  o.link("10.0.0.9");
+  assert(o.step == Step::Link);
+  o.assist(true);
+  o.assist(false);
+  assert(o.step == Step::Link);
+  o.step = Step::Expired;
+  o.status(true, false, false);
+  o.assist(true);
+  assert(o.step == Step::Expired);
+}
+
 int main() {
+  onboarding();
   interaction();
   privacy_and_sleep();
   gestures();
