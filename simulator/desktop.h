@@ -9,6 +9,34 @@ namespace mimo {
 
 inline SimulatedVoice voice;
 
+// Cocoa can spend a full frame or more activating the app on the first click.
+// Request focus during setup, before the animation and voice timers start.
+inline void prepare_window() {
+  const char* driver = SDL_GetCurrentVideoDriver();
+  if (!driver || SDL_strcmp(driver, "cocoa") != 0 ||
+      SDL_GetHintBoolean(SDL_HINT_MAC_BACKGROUND_APP, SDL_FALSE))
+    return;
+
+  // Peek at the window ID without consuming any events meant for ESPHome.
+  SDL_PumpEvents();
+  SDL_Event event;
+  if (SDL_GetKeyboardFocus() ||
+      SDL_PeepEvents(&event, 1, SDL_PEEKEVENT, SDL_WINDOWEVENT, SDL_WINDOWEVENT) != 1)
+    return;
+  auto* window = SDL_GetWindowFromID(event.window.windowID);
+  if (!window)
+    return;
+
+  SDL_RaiseWindow(window);
+  const auto start = SDL_GetTicks();
+  while (SDL_GetTicks() - start < 100) {
+    SDL_PumpEvents();
+    if (SDL_GetKeyboardFocus() == window)
+      break;
+    SDL_Delay(1);
+  }
+}
+
 inline void simulate(lv_timer_t*) {
   const auto now = lv_tick_get();
   if (voice.running()) {

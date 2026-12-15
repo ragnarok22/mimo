@@ -6,6 +6,9 @@ esphome:
   includes:
     - simulator
   on_boot:
+    - priority: 210
+      then:
+        - lambda: mimo::prepare_window();
     - priority: 190
       then:
         - lambda: mimo::start_simulator(id(panel), id(stage));
