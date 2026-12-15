@@ -200,7 +200,7 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
                 os.environ,
                 SDL_VIDEODRIVER="dummy",
                 ESPHOME_PREFDIR=prefs,
-                ESPHOME_SNAPSHOT_DIR=".build",
+                ESPHOME_SNAPSHOT_DIR=prefs,
                 MIMO_TEST_WAKE="1",
             ),
         ):
