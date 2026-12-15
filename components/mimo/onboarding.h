@@ -11,11 +11,30 @@ struct Onboarding {
   Step step = Step::Off;
   SetupWifi wifi;
   char address[64]{};
+  bool scanning() const { return step == Step::Scan || step == Step::Retry; }
   bool active() const { return step != Step::Off; }
 
-  void status(bool portal, bool joining, bool retry) {
+  void confirm_reset() {
+    reset_from_ = step;
+    step = Step::Reset;
+  }
+
+  void cancel_reset(bool online) {
+    step = reset_from_;
+    assist(online);
+  }
+
+  bool expire() {
+    if (!active() || step == Step::Ready || step == Step::Expired)
+      return false;
+    step = Step::Expired;
+    return true;
+  }
+
+  bool status(bool portal, bool joining, bool retry) {
     if (!active() || step == Step::Expired || step == Step::Ready || step == Step::Reset)
-      return;
+      return false;
+    const auto before = step;
     if (joining) {
       step = Step::Joining;
     } else if (portal) {
@@ -24,20 +43,28 @@ struct Onboarding {
     } else if (step != Step::Link) {
       step = Step::Waiting;
     }
+    return step != before;
   }
 
-  void link(const char* ip) {
-    if (active() && step != Step::Expired && step != Step::Reset && step != Step::Ready) {
-      std::snprintf(address, sizeof(address), "%.63s", ip);
-      step = Step::Link;
-    }
+  bool link(const char* ip, bool connected = false) {
+    if (!active() || step == Step::Expired || step == Step::Reset || step == Step::Ready)
+      return false;
+    std::snprintf(address, sizeof(address), "%.63s", ip);
+    step = Step::Link;
+    assist(connected);
+    return true;
   }
 
-  void assist(bool connected) {
+  bool assist(bool connected) {
+    const auto before = step;
     if (connected && step == Step::Link)
       step = Step::Ready;
     else if (!connected && step == Step::Ready)
       step = Step::Link;
+    return step != before;
   }
+
+private:
+  Step reset_from_ = Step::Off;
 };
 } // namespace mimo

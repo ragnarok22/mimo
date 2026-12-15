@@ -1,19 +1,37 @@
 #pragma once
 
-#include "onboarding.h"
 #include "paint.h"
+#include "setup-input.h"
 
 namespace mimo {
 
 struct SetupView {
-  static void draw(const Paint& p, const Onboarding& setup, uint32_t now, Locale t) {
+  static void update_qr(lv_obj_t* qr, Onboarding& setup) {
+#if LV_USE_QRCODE
+    if (!qr)
+      return;
+    if (setup.scanning()) {
+      // Both fields are restricted to ASCII letters, digits and hyphens.
+      char payload[96];
+      std::snprintf(payload, sizeof(payload), "WIFI:T:WPA;S:%s;P:%s;;", setup.wifi.network,
+                    setup.wifi.passphrase.c_str());
+      lv_qrcode_set_quiet_zone(qr, true);
+      if (lv_qrcode_update(qr, payload, std::strlen(payload)) != LV_RESULT_OK)
+        setup.step = Step::Help;
+    }
+    lv_obj_set_hidden(qr, !setup.scanning());
+#endif
+  }
+
+  static void draw(const Paint& p, const Onboarding& setup, const SetupInput& input, uint32_t now,
+                   Locale t) {
     const auto ink = lv_color_hex(0xf1faff), dim = lv_color_hex(0xa9c4cc);
     const auto aqua = lv_color_hex(0x6bf4e6), coral = lv_color_hex(0xffaa8b);
     const auto base = lv_color_hex(0x1cdbfa), dark = lv_color_hex(0x07171e);
     const auto* title = &lv_font_montserrat_28;
     const auto* small = &lv_font_montserrat_16;
     const auto step = setup.step;
-    const bool scan = step == Step::Scan || step == Step::Retry;
+    const bool scan = setup.scanning();
     const int eye_y = scan ? 49 : 78;
     const int height = now % 3860 < 120 ? 5 : (scan ? 24 : 40);
     for (int side : {-1, 1})
@@ -64,6 +82,8 @@ struct SetupView {
       p.pill(233, 293, 258, 58, lv_color_hex(0x341c22));
       p.text(104, 293, 258, t("Hold 3s to erase", "Pulsa 3 s para borrar"), coral);
       button(t("Cancel", "Cancelar"));
+      if (input.holding())
+        p.pill(233, 318, input.progress(now), 4, lv_color_hex(0xff9980));
     } else {
       heading(step == Step::Joining ? t("Joining Wi-Fi", "Conectando al Wi-Fi")
                                     : t("Connecting", "Conectando"));

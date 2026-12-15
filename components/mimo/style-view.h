@@ -1,37 +1,17 @@
 #pragma once
 
-#include "appearance.h"
+#include "controls.h"
 #include "paint.h"
-#include "settings.h"
 #include "standby.h"
-#include <algorithm>
 #include <cstdio>
 
 namespace mimo {
 
 struct StyleView {
-  static constexpr int left = 90, right = 376;
-  static constexpr int hue_y = 246, motion_y = 326;
-
-  static int slider_at(int x, int y) {
-    if (x < left - 12 || x > right + 12)
-      return -1;
-    if (std::abs(y - hue_y) <= 24)
-      return 3;
-    return std::abs(y - motion_y) <= 24 ? 2 : -1;
-  }
-
-  static void select(Appearance& style, int x, int y) {
-    for (int i = 0; i < 3; ++i)
-      if (std::abs(x - 233 - (i - 1) * 108) <= 51 && std::abs(y - 126) <= 26)
-        style.theme = static_cast<Theme>(i);
-    for (int i = 0; i < 5; ++i)
-      if (std::abs(x - 233 - (i - 2) * 64) <= 27 && std::abs(y - 191) <= 28)
-        style.selected = i;
-  }
-
   static void draw(const Paint& p, const Appearance& style, const Settings& s, Dial dial,
                    Locale t) {
+    constexpr auto left = Tracks::left, right = Tracks::right;
+    constexpr auto hue_y = Tracks::hue_y, motion_y = Tracks::motion_y;
     const auto white = lv_color_hex(0xf1faff), cyan = lv_color_hex(0x63f1eb);
     const auto dark = lv_color_hex(0x132831);
     p.line(130, 56, 121, 65, 4, cyan);
@@ -39,13 +19,13 @@ struct StyleView {
     p.text(136, 65, 194, t("Style", "Estilo"), white, &lv_font_montserrat_28);
     const char* names[]{"Mimo", "Kodor", "Pixy"};
     for (int i = 0; i < 3; ++i) {
-      int x = 233 + (i - 1) * 108;
+      int x = Tracks::theme_x(i);
       bool chosen = static_cast<int>(style.theme) == i;
       p.pill(x, 126, 101, 48, chosen ? cyan : dark);
       p.text(x - 50, 126, 100, names[i], chosen ? lv_color_black() : white);
     }
     for (int i = 0; i < 5; ++i) {
-      int x = 233 + (i - 2) * 64;
+      int x = Tracks::swatch_x(i);
       if (style.selected == i)
         p.arc(x, 191, 26, 0, 360, 3, white);
       p.pill(x, 191, 38, 38, lv_color_hsv_to_rgb(style.hues[i] * 359 / 255, 74, 100));

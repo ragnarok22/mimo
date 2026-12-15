@@ -1,40 +1,21 @@
 #pragma once
 
-#include "settings.h"
-#include "style-view.h"
-#include <algorithm>
+#include "controls.h"
+#include "paint.h"
 #include <cstdio>
 
 namespace mimo {
 
-enum class Page { Face, Settings, Info, Style, Metrics };
+struct DeviceInfo {
+  const char* device;
+  const char* provider;
+  bool can_reset, wake_available, wake_enabled;
+};
 
 struct SettingsView {
-  static constexpr int left = 90, right = 376;
-  static constexpr int track(int row) { return 137 + 72 * row; }
-
-  static int slider_at(int x, int y) {
-    if (x >= left - 12 && x <= right + 12) {
-      for (int row = 0; row < 2; ++row)
-        if (std::abs(y - track(row)) <= 21)
-          return row;
-    }
-    return -1;
-  }
-
-  static void adjust(Settings& s, int row, int x) {
-    int value = std::clamp(((x - left) * 100 + (right - left) / 2) / (right - left), 0, 100);
-    if (row == 0)
-      s.volume = value;
-    else if (row == 1)
-      s.brightness = std::max(10, value);
-    else if (row == 2)
-      s.motion = value;
-  }
-
   static void draw(const Paint& p, Page page, const Settings& settings, bool online,
-                   const char* device, const char* provider, int dragging, bool can_reset,
-                   bool wake_available, bool wake_enabled, Locale t) {
+                   const DeviceInfo& info, Slider dragging, Locale t) {
+    constexpr auto left = Tracks::left, right = Tracks::right;
     const auto white = lv_color_hex(0xf1faff);
     const auto cyan = lv_color_hex(0x63f1eb);
     const auto muted = lv_color_hex(0x95b2c1);
@@ -48,6 +29,7 @@ struct SettingsView {
     p.text(138, 65, 190, page == Page::Info ? t("Device", "Dispositivo") : t("Settings", "Ajustes"),
            white, title);
     if (page == Page::Info) {
+      const auto [device, provider, can_reset, wake_available, wake_enabled] = info;
       p.pill(233, 112, 192, 40, surface);
       p.text(137, 112, 192, t("Metrics  >", "Métricas  >"), cyan);
       p.text(48, 150, 370, device ? device : t("Desktop simulator", "Simulador"), white, small);
@@ -72,7 +54,7 @@ struct SettingsView {
     const char* labels[] = {t("Volume", "Volumen"), t("Brightness", "Brillo")};
     const int values[] = {settings.volume, settings.brightness};
     for (int i = 0; i < 2; ++i) {
-      const int y = track(i);
+      const int y = Tracks::row(i);
       const int pos = left + (right - left) * values[i] / 100;
       char percent[6];
       std::snprintf(percent, sizeof(percent), "%d%%", values[i]);
@@ -80,7 +62,7 @@ struct SettingsView {
       p.text(right - 78, y - 29, 78, percent, cyan, LV_FONT_DEFAULT, LV_TEXT_ALIGN_RIGHT);
       p.pill(233, y, right - left + 10, 10, lv_color_hex(0x20313c));
       p.pill((pos + left) / 2, y, pos - left + 10, 10, cyan);
-      if (dragging == i)
+      if (dragging == (i == 0 ? Slider::Volume : Slider::Brightness))
         p.pill(pos, y, 40, 40, cyan, 80);
       p.pill(pos, y, 23, 23, white);
     }
