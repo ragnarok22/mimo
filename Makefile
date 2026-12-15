@@ -1,7 +1,9 @@
 ESPHOME := uv run --locked esphome
 FORMAT := uv run --locked clang-format
 CXXFLAGS := -std=c++20 -Wall -Wextra -Wpedantic -Werror -Icomponents -Isimulator
-SOURCES := $(wildcard factory/components/captive_portal/*.cpp factory/components/captive_portal/*.h components/mimo/*.h simulator/*.h tests/*.cpp tests/*.h)
+LOGIC_TESTS := $(wildcard tests/*-test.cpp)
+SOURCES := $(wildcard factory/components/captive_portal/*.cpp factory/components/captive_portal/*.h \
+                      components/mimo/*.h simulator/*.h tests/*.h tests/smoke/*.h) $(LOGIC_TESTS)
 PORT ?= $(firstword $(wildcard /dev/cu.usbmodem* /dev/ttyACM*))
 HOST ?= mimo.local
 
@@ -66,8 +68,11 @@ logs: ## Open USB or network logs (PORT takes precedence over HOST)
 
 test: ## Run C++ logic and state transition tests
 	@mkdir -p .build
-	$(CXX) $(CXXFLAGS) tests/mimo-test.cpp -o .build/mimo-test
-	.build/mimo-test
+	@set -e; for source in $(LOGIC_TESTS); do \
+		program=".build/$$(basename "$$source" .cpp)"; \
+		$(CXX) $(CXXFLAGS) "$$source" -o "$$program"; \
+		"$$program"; \
+	done
 
 smoke: export SDL_VIDEODRIVER := dummy
 smoke: export ESPHOME_PREFDIR := $(CURDIR)/.build/smoke
@@ -81,7 +86,7 @@ smoke: ## Check simulator input, rendering and settings persistence
 
 lint: ## Check formatting, C++ syntax and ESPHome configurations
 	$(FORMAT) --dry-run --Werror $(SOURCES)
-	$(CXX) $(CXXFLAGS) -fsyntax-only tests/mimo-test.cpp
+	$(CXX) $(CXXFLAGS) -fsyntax-only $(LOGIC_TESTS)
 	@mkdir -p .build
 	$(ESPHOME) config simulator.yaml device.yaml factory.yaml >.build/config.log || (cat .build/config.log; exit 1)
 

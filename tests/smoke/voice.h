@@ -1,0 +1,49 @@
+#pragma once
+
+#include "scenario.h"
+
+namespace mimo::smoke {
+
+inline void live_voice(Scenario& s, bool wake) {
+  s.state(State::Idle, "boot with Assist");
+  if (wake) {
+    s.then([] { check(!app.wake_enabled(), "desktop opt-in"); });
+    s.key(SDLK_w);
+    s.then([] { app.navigate(Page::Info); });
+    s.page(Page::Info);
+    s.until([] { return app.watching(); }, "wake watch starts");
+    s.capture("wake-word");
+  } else {
+    s.key(SDLK_9);
+    s.then([] { check(app.state() == State::Idle, "preview disabled during live use"); });
+    s.tap(233, 233);
+  }
+
+  s.until([] { return app.state() == State::Listening && app.page() == Page::Face; },
+          "listening on the face");
+  if (!wake)
+    s.state(State::Thinking, "voice activity ended");
+  s.state(State::Speaking, "speech starts");
+  if (wake) {
+    s.until([] { return app.watching(); }, "rearm after playback");
+    s.key(SDLK_w);
+    s.then([] { check(!app.watching() && !app.wake_enabled(), "stop background microphone"); });
+    s.wait(350);
+    return;
+  }
+
+  s.state(State::Idle, "speech completes");
+  s.then([] {
+    check(app.metrics.completed == 1 && app.metrics.elapsed.has_value() &&
+              app.metrics.between(Mark::SpeechEnd, Mark::Audio).has_value(),
+          "live voice stages");
+  });
+  s.key(SDLK_SPACE);
+  s.state(State::Speaking, "second reply");
+  s.key(SDLK_SPACE);
+  s.then([] { check(app.state() == State::Idle, "cancel live speech"); });
+  s.wait(350);
+  s.then([] { check(app.state() == State::Idle, "ignore stale playback"); });
+}
+
+} // namespace mimo::smoke
