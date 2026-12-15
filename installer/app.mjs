@@ -1,17 +1,8 @@
+import {locales} from './locales.mjs';
+import {bindLanguage} from './language.mjs';
 import {checkBoard, flash, getImage} from './flash.mjs';
 
 const $ = id => document.getElementById(id);
-const copy = {
-  guide: 'Guía de configuración', eyebrow: 'INSTALADOR USB', headline: 'Hola, soy Mimo.',
-  intro: 'Dale una cara a Home Assistant. Conecta tu Waveshare con un cable de datos USB-C para empezar.',
-  confirm: 'Tengo la 1.75C. Entiendo que se borrarán todo el firmware, las redes Wi-Fi y los emparejamientos.',
-  cancel: 'Desconectar', need: 'Antes de instalar', trouble: '¿No aparece la placa?', next: 'Después de instalar',
-  before: 'Usa Chrome o Edge en una computadora. La 1.75 sin la C tiene conexiones diferentes. El instalador comprueba el chip y la memoria, pero no puede identificar la carcasa. Este firmware experimental está pendiente de pruebas físicas. Guarda tus ajustes antes de continuar.',
-  retry: 'Cierra el monitor serie y prueba otro cable de datos. Mantén pulsado BOOT al reconectar el USB, suéltalo y vuelve a elegir el puerto. Deja el cable conectado hasta que termine la verificación.',
-  after: 'Escanea el QR de Mimo con tu teléfono, elige tu Wi-Fi de 2,4 GHz y añade el dispositivo ESPHome detectado en Home Assistant. Configura Assist para usar la voz.',
-  footer: 'Firmware experimental · Solo USB',
-};
-const labels = [...document.querySelectorAll('[data-i]')].map(el => [el, el.textContent]);
 const messages = {
   idle: ['Choose the serial port in Chrome or Edge. This step only checks the board.', 'Elige el puerto serie en Chrome o Edge. Este paso solo comprueba la placa.'],
   unsupported: ['Use desktop Chrome or Edge over HTTPS for USB access.', 'Abre esta página por HTTPS en Chrome o Edge en una computadora.'],
@@ -25,25 +16,20 @@ const messages = {
   writing: ['Erasing, writing and verifying. Keep USB connected.', 'Borrando, escribiendo y verificando. Mantén el USB conectado.'],
   done: ['Verified! Scan the QR on Mimo. If needed, reconnect USB to restart.', '¡Verificado! Escanea el QR de Mimo. Si hace falta, reconecta el USB para reiniciar.'],
 };
-let es = navigator.language.startsWith('es');
 let state = navigator.serial && window.isSecureContext ? 'idle' : 'unsupported';
 let loader, transport, image;
 const progress = document.querySelector('progress');
 const button = $('go');
 const consent = $('consent');
-const phrase = (en, spanish) => es ? spanish : en;
 
 function render(next = state) {
   state = next;
+  const lang = document.documentElement.lang;
+  const es = lang === 'es';
+  const phrase = (en, spanish) => es ? spanish : en;
   const ready = state === 'ready';
   const writing = state === 'writing';
-  document.documentElement.lang = es ? 'es' : 'en';
-  document.title = phrase('Mimo · USB installer', 'Mimo · Instalador USB');
   document.body.dataset.state = state;
-  for (const [el, english] of labels) el.textContent = es ? copy[el.dataset.i] : english;
-  $('lang').textContent = phrase('ES', 'EN');
-  $('lang').lang = phrase('es', 'en');
-  $('lang').setAttribute('aria-label', phrase('Español', 'English'));
   $('cancel').hidden = $('prompt').hidden = !ready;
   progress.hidden = !writing;
   $('status').textContent = messages[state][Number(es)];
@@ -51,7 +37,7 @@ function render(next = state) {
   $('action').textContent = ready ? phrase('Erase & install', 'Borrar e instalar') :
     writing ? phrase('Installing', 'Instalando') :
     state === 'done' ? phrase('Install another', 'Instalar otro') :
-    state === 'checking' ? phrase('Checking…', 'Comprobando…') : phrase('Connect device', 'Conectar dispositivo');
+    state === 'checking' ? phrase('Checking…', 'Comprobando…') : locales[lang].connect;
 }
 
 async function close() {
@@ -68,7 +54,8 @@ async function connect() {
     const port = await navigator.serial.requestPort();
     reason = 'download';
     const tool = await import('./esptool.mjs');
-    image = await getImage();
+    // Both localized pages share the same verified factory image beside this module.
+    image = await getImage((path, options) => fetch(new URL(path, import.meta.url), options));
     reason = 'error';
     transport = new tool.Transport(port, false);
     loader = new tool.ESPLoader({transport, baudrate: 460800, debugLogging: false});
@@ -106,7 +93,7 @@ $('cancel').addEventListener('click', async () => {
   await close();
   render('idle');
 });
-$('lang').addEventListener('click', () => { es = !es; render(); });
+bindLanguage(() => render());
 consent.addEventListener('change', () => render());
 window.addEventListener('beforeunload', event => {
   if (state === 'writing') {

@@ -1,27 +1,54 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{lang}}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f6f2">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; connect-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
-  <title>Mimo · USB installer</title>
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.mjs"></script>
+  <title data-i="title">{{title}}</title>
+  <meta name="description" data-i="description" content="{{description}}">
+  <meta name="robots" content="index,follow,max-image-preview:large">
+  <link rel="canonical" href="{{canonical}}">
+  <link rel="alternate" hreflang="en" href="{{enUrl}}">
+  <link rel="alternate" hreflang="es" href="{{esUrl}}">
+  <link rel="alternate" hreflang="x-default" href="{{enUrl}}">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Mimo">
+  <meta property="og:title" data-i="title" content="{{title}}">
+  <meta property="og:description" data-i="description" content="{{description}}">
+  <meta property="og:url" data-i="canonical" content="{{canonical}}">
+  <meta property="og:locale" data-i="locale" content="{{locale}}">
+  <meta property="og:locale:alternate" data-i="otherLocale" content="{{otherLocale}}">
+  <meta property="og:image" content="{{socialImage}}">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="1280">
+  <meta property="og:image:height" content="640">
+  <meta property="og:image:alt" data-i="imageAlt" content="{{imageAlt}}">
+
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" data-i="title" content="{{title}}">
+  <meta name="twitter:description" data-i="description" content="{{description}}">
+  <meta name="twitter:image" content="{{socialImage}}">
+  <meta name="twitter:image:alt" data-i="imageAlt" content="{{imageAlt}}">
+  <script type="application/ld+json">{{schema}}</script>
+  <link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="{{root}}style.css">
+  <script type="module" src="{{root}}app.mjs"></script>
 </head>
 <body>
   <header>
     <a class="brand" href="./" aria-label="Mimo"><span class="logo" aria-hidden="true"></span>mimo</a>
     <div class="nav">
-      <a href="https://github.com/ragnarok22/mimo/blob/main/docs/SETUP.md" data-i="guide">Setup guide</a>
-      <button id="lang" type="button" aria-label="Español" lang="es">ES</button>
+      <a href="https://github.com/ragnarok22/mimo/blob/main/docs/SETUP.md" data-i="guide">{{guide}}</a>
+      <a id="lang" href="{{otherPath}}" aria-label="{{otherLanguage}}" lang="{{other}}" hreflang="{{other}}">{{otherLabel}}</a>
     </div>
   </header>
   <main>
     <section class="install">
-      <div class="eyebrow"><i></i><span data-i="eyebrow">USB INSTALLER</span></div>
-      <h1 data-i="headline">Meet Mimo.</h1>
-      <p class="intro" data-i="intro">Give Home Assistant a friendly face. Connect your Waveshare with a USB-C data cable to get started.</p>
+      <div class="eyebrow"><i></i><span data-i="eyebrow">{{eyebrow}}</span></div>
+      <h1 data-i="headline">{{headline}}</h1>
+      <p class="intro" data-i="intro">{{intro}}</p>
       <div class="target">
         <svg width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
           <rect x="6" y="6" width="20" height="20" rx="5"/><rect x="12" y="12" width="8" height="8" rx="2"/>
@@ -30,17 +57,17 @@
         <div><strong>ESP32-S3-Touch-AMOLED-1.75C</strong><span id="build">32 MB · Waveshare</span></div>
       </div>
       <div id="prompt" hidden>
-        <label><input id="consent" type="checkbox"><span data-i="confirm">I have the 1.75C. I understand this erases all firmware, Wi-Fi and pairing settings.</span></label>
+        <label><input id="consent" type="checkbox"><span data-i="confirm">{{confirm}}</span></label>
       </div>
       <progress max="100" value="0" hidden aria-label="USB"></progress>
       <div class="buttons">
-        <button type="button" class="primary" id="go" disabled><span id="action">Connect device</span>
+        <button type="button" class="primary" id="go" disabled><span id="action">{{connect}}</span>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
         </button>
-        <button id="cancel" type="button" data-i="cancel" hidden>Disconnect</button>
+        <button id="cancel" type="button" data-i="cancel" hidden>{{cancel}}</button>
       </div>
       <p role="status" id="status" aria-live="polite"></p>
-      <noscript>Enable JavaScript to connect over USB. / Activa JavaScript para conectar por USB.</noscript>
+      <noscript>{{noScript}}</noscript>
     </section>
     <div class="art" aria-hidden="true">
       <div class="cable"></div>
@@ -49,18 +76,18 @@
   </main>
   <section class="help">
     <details>
-      <summary data-i="need">Before installing</summary>
-      <p data-i="before">Use Chrome or Edge on a computer. The 1.75 model without the C has different wiring. The installer checks the chip and flash capacity but cannot identify the enclosure. This experimental build is awaiting a physical board test. Back up your settings first.</p>
+      <summary data-i="need">{{need}}</summary>
+      <p data-i="before">{{before}}</p>
     </details>
     <details>
-      <summary data-i="trouble">Device not listed?</summary>
-      <p data-i="retry">Close any serial monitor and try another data cable. Hold BOOT while reconnecting USB, release it, then choose the serial port again. Keep the cable connected until verification finishes.</p>
+      <summary data-i="trouble">{{trouble}}</summary>
+      <p data-i="retry">{{retry}}</p>
     </details>
     <details>
-      <summary data-i="next">After installation</summary>
-      <p data-i="after">Scan Mimo’s QR code on your phone. Choose your 2.4 GHz Wi-Fi network and add the discovered ESPHome device in Home Assistant. Configure an Assist pipeline for voice.</p>
+      <summary data-i="next">{{next}}</summary>
+      <p data-i="after">{{after}}</p>
     </details>
   </section>
-  <footer><span data-i="footer">Experimental firmware · USB only</span><a href="https://github.com/ragnarok22/mimo">GitHub ↗</a></footer>
+  <footer><span data-i="footer">{{footer}}</span><a href="https://github.com/ragnarok22/mimo">GitHub <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 10 10 2M2 2h8v8" stroke="currentColor" stroke-width="1.5" fill="none"/></svg></a></footer>
 </body>
 </html>

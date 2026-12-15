@@ -57,8 +57,7 @@ def package():
     if DEST.exists():
         shutil.rmtree(DEST)
     DEST.mkdir(parents=True)
-    for name in ("index.html", "app.mjs", "flash.mjs", "style.css"):
-        shutil.copyfile(Path("installer") / name, DEST / name)
+    subprocess.run(["node", "scripts/installer-pages.mjs", DEST], check=True)
     for name, content in runtime.items():
         (DEST / name).write_bytes(content)
     (DEST / "mimo.factory.bin").write_bytes(data)

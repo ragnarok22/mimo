@@ -22,6 +22,7 @@ jobs:
       - name: Check USB safety gates
         run: |
           node --check installer/app.mjs
+          node --check installer/language.mjs
           node --test tests/installer.test.mjs
       - name: Compile the public image in a clean checkout
         run: |
@@ -30,6 +31,8 @@ jobs:
           make build-factory
           uv run --locked python -m unittest discover -s tests -p 'test_installer.py'
           uv run --locked python scripts/package-installer.py
+      - name: Verify English and Spanish search and sharing metadata
+        run: uv run --locked python scripts/check-installer-pages.py .build/installer
       - name: Check the bundled library API
         run: |
           node --input-type=module <<'JS'
@@ -58,6 +61,11 @@ jobs:
       name: github-pages
       url: ${{ steps.pages.outputs.page_url }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/check-installer-pages.py
+          sparse-checkout-cone-mode: false
       - uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
         id: pages
       - name: Verify the published installer and firmware
@@ -73,8 +81,10 @@ jobs:
             sleep 5
           done
           jq -e --arg sha "$GITHUB_SHA" '.version == $sha and .profile == "factory"' manifest.json
-          for file in index.html style.css app.mjs flash.mjs esptool.mjs mimo.factory.bin; do
-            curl --fail --show-error --silent --retry 3 --max-time 60 "$base/$file?v=$GITHUB_SHA" -o "$file"
+          mkdir -p es
+          for file in index.html es/index.html sitemap.xml favicon.svg mimo-social.png \
+                      style.css app.mjs locales.mjs language.mjs flash.mjs esptool.mjs mimo.factory.bin; do
+            curl --fail --show-error --silent --retry 3 --max-time 60 "$base/${file%index.html}?v=$GITHUB_SHA" -o "$file"
           done
-          grep -Fq 'ESP32-S3-Touch-AMOLED-1.75C' index.html
+          python3 scripts/check-installer-pages.py .
           printf '%s  mimo.factory.bin\n' "$(jq -r .sha256 manifest.json)" | sha256sum --check -

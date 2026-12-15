@@ -31,7 +31,7 @@ Use **J** for joining, **E** for retry, **W** for Wi-Fi connected, **A** for Ass
 
 ## Install from the browser
 
-The [Mimo installer](https://ragnarok22.github.io/mimo/) is for a **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with 32 MB flash. Check the printed model including the **C**. USB identifies the chip and capacity only. The 1.75 has different wiring. Physical validation is still pending.
+The Mimo installer is available in [English](https://ragnarok22.github.io/mimo/) and [Spanish](https://ragnarok22.github.io/mimo/es/). It is for a **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with 32 MB flash. Check the printed model including the **C**. USB identifies the chip and capacity only. The 1.75 has different wiring. Physical validation is still pending.
 
 1. Open the installer over HTTPS in Chrome or Edge on a computer. Connect a USB-C data cable and close any serial monitor.
 2. Choose **Connect device** and select the port. The installer downloads the public factory image, checks its SHA-256 and inspects the board. You can disconnect here without erasing flash.
@@ -39,6 +39,16 @@ The [Mimo installer](https://ragnarok22.github.io/mimo/) is for a **Waveshare ES
 4. If the board stays in the bootloader, unplug it and reconnect it without holding BOOT. Continue with [the QR setup](#on-your-phone).
 
 The page runs [esptool-js 0.7.1](https://github.com/espressif/esptool-js/releases/tag/v0.7.1) locally in the browser. Its Apache-2.0 license ships alongside the script. The Pages workflow builds `factory.yaml` in a clean checkout, checks the image header and project name, and packages only the factory image, its manifest and the installer files. Never publish a personal or Tailscale build.
+
+### Preview the installer pages
+
+Edit the shared template in `installer/index.html` and the English and Spanish text in `installer/locales.mjs`. Build and check both pages locally with Node.js and Python from the repository root. This preview includes the social card and sitemap. USB flashing requires the full Pages build.
+
+```sh
+node scripts/installer-pages.mjs .build/installer-preview
+python3 scripts/check-installer-pages.py .build/installer-preview
+python3 -m http.server 8000 --bind 127.0.0.1 --directory .build/installer-preview
+```
 
 ## Prepare a unit over USB
 
