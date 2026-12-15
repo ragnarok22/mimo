@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/ragnarok22/mimo/blob/main/SECURITY.md
+    about: Send a private report to the maintainer.
+  - name: Setup and troubleshooting
+    url: https://github.com/ragnarok22/mimo/blob/main/SUPPORT.md
+    about: Find help with the simulator, Home Assistant, QR setup or hardware.

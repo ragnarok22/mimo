@@ -63,6 +63,14 @@ The firmware targets the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with ESP-IDF 
 | `make format` | Format C++ sources with clang-format |
 | `make clean` | Remove build outputs |
 
-[Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md)
+## Help and contributions
+
+See [Support](SUPPORT.md) for troubleshooting or [open an issue](https://github.com/ragnarok22/mimo/issues/new/choose) to report a bug or suggest a feature. Report vulnerabilities privately using the [security policy](SECURITY.md).
+
+The [contributing guide](CONTRIBUTING.md) covers first changes, testing and pull requests. Please follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+[Architecture](docs/ARCHITECTURE.md) · [Development](docs/DEVELOPMENT.md) · [Roadmap](docs/ROADMAP.md)
+
+## License
 
 Mimo is independent and community-developed. Original sources are [MIT licensed](LICENSE). For reference projects and the licenses of linked runtimes, see [third-party notices](THIRD_PARTY_NOTICES.md).

@@ -1,0 +1,34 @@
+name: Bug report
+description: Report a problem with the simulator, firmware, setup or documentation.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For vulnerabilities, use the [private reporting instructions](https://github.com/ragnarok22/mimo/blob/main/SECURITY.md).
+        Remove credentials, real setup QR codes and personal data from logs and screenshots. Don't attach firmware binaries.
+  - type: input
+    id: environment
+    attributes:
+      label: Where did this happen?
+      description: Include the Mimo revision, OS or exact board model and revision, and relevant ESPHome or Home Assistant versions.
+      placeholder: e.g. macOS on Apple Silicon, make dev-voice, ESPHome 2026.11.3
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Start with the command you ran or the firmware profile you flashed.
+      placeholder: |
+        1. Run make dev.
+        2. Press Space twice in quick succession.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: What did you expect, and what happened instead?
+      description: Include a short redacted error or simulator capture if it helps.
+    validations:
+      required: true
