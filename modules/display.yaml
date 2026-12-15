@@ -4,6 +4,7 @@ esphome:
   build_flags:
     - -DUSE_LVGL_FONT
     - -DLV_FONT_MONTSERRAT_28=1
+    - -DLV_FONT_MONTSERRAT_48=1
     - -DLV_FONT_MONTSERRAT_16=1
   on_boot:
     - priority: 200

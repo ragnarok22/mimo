@@ -290,6 +290,7 @@ inline void run(esphome::sdl::Sdl* display) {
     check(app.style().theme == Theme::Pixy && app.style().selected == 3 &&
               app.style().hues[3] < 100,
           "restore theme and custom hue");
+    check(app.dial() == Dial::Analog, "restore standby clock");
     ESP_LOGI("smoke", "Restart check passed");
     std::exit(0);
   }
@@ -495,6 +496,28 @@ inline void run(esphome::sdl::Sdl* display) {
           capture("tailscale");
           app.set_tailnet_ip("");
           check(app.device_label() == app.device, "clear stale address on disconnect");
+          app.navigate(Page::Settings);
+          break;
+        case 158:
+          app.navigate(Page::Style);
+          break;
+        case 162:
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 387);
+          break;
+        case 163:
+          mouse(SDL_MOUSEBUTTONUP, 233, 387);
+          break;
+        case 165:
+          check(app.dial() == Dial::Analog, "toggle standby");
+          app.standby.cards("07:30", "", "", lv_tick_get());
+          app.standby.set_timer({81, 125, 1});
+          app.preview(State::Sleeping);
+          break;
+        case 172:
+          check(app.standby.mix == 1 && !voice.running(), "sleep to analog clock");
+          capture("analog-es");
+          app.tap();
+          check(app.state() == State::Muted && !voice.running(), "wake respects mute");
           ESP_LOGI("smoke", "Simulator checks passed");
           std::exit(0);
         }

@@ -27,6 +27,8 @@ voice_assistant:
     - lambda: mimo::app.connected(true);
   on_client_disconnected:
     - lambda: mimo::app.connected(false);
+  on_timer_finished:
+    - lambda: mimo::app.standby.finished(lv_tick_get());
   on_listening:
     - lambda: mimo::app.listening();
   on_stt_vad_end:

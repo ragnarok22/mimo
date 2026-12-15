@@ -86,7 +86,9 @@ public:
     lv_draw_label_dsc_t label;
     lv_draw_label_dsc_init(&label);
     label.color = color;
-    if (font == &lv_font_montserrat_16)
+    if (font == &lv_font_montserrat_48)
+      label.font = font;
+    else if (font == &lv_font_montserrat_16)
       label.font = &small_;
     else if (font == &lv_font_montserrat_28)
       label.font = &title_;

@@ -1,0 +1,24 @@
+# A factory image learns local time from the paired Home Assistant.
+time:
+  - platform: homeassistant
+    id: local_clock
+
+api:
+  actions:
+    - action: standby_cards
+      variables:
+        alarm_text: string
+        weather_text: string
+        home_text: string
+      then:
+        - lambda: |-
+            mimo::app.standby.cards(alarm_text.str(), weather_text.str(), home_text.str(), lv_tick_get());
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          auto local = id(local_clock).now();
+          if (local.is_valid())
+            mimo::app.standby.set_time({local.hour, local.minute, local.day_of_month, local.month});
+          mimo::app.standby.set_timer(mimo::Countdown::next(id(assist).get_timers()));

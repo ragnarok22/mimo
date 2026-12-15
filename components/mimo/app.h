@@ -5,6 +5,7 @@
 #include "gesture.h"
 #include "settings-view.h"
 #include "setup-view.h"
+#include "standby-view.h"
 #include "themes.h"
 #include "voice-driver.h"
 #include <string>
@@ -21,7 +22,12 @@ public:
   const char* device = "Waveshare 1.75C";
   const char* provider = "Home Assistant";
 
+  Standby standby;
+  Dial dial() const { return dial_; }
   void begin(lv_obj_t* stage) {
+    dial_pref_ = esphome::global_preferences->make_preference<Dial>(0x4D494D05);
+    if (!dial_pref_.load(&dial_) || dial_ > Dial::Face)
+      dial_ = Dial::Digital;
     pref_ = esphome::global_preferences->make_preference<Settings>(0x4D494D01);
     if (!pref_.load(&settings_) || !settings_.valid())
       settings_ = Settings{};
@@ -333,6 +339,11 @@ private:
       amplitude_ = -1;
     const float level = amplitude_ < 0 ? 0.45f + 0.32f * std::sin(now * 0.012f) : amplitude_;
     const bool changed = animation_.update(state(), now, settings_.motion * 0.01f, level);
+    const bool fade = standby.update(now, sleeping_ && dial_ != Dial::Face);
+    if (fade || (standby.ringing != ringing_)) {
+      ringing_ = standby.ringing;
+      lv_obj_invalidate(surface_);
+    }
     if (watching() != indicator_) {
       indicator_ = watching();
       lv_obj_invalidate(surface_);
@@ -341,7 +352,7 @@ private:
       const float t = std::min(1.0f, (now - slide_start_) / 265.0f);
       offset_ = slide_from_ + std::lround((destination() - slide_from_) * t * t * (3 - 2 * t));
       lv_obj_invalidate(surface_);
-    } else if (page_ == Page::Face &&
+    } else if (page_ == Page::Face && standby.mix < 1 &&
                (changed || (style_.theme == Theme::Kodor && settings_.motion &&
                             orb_drift_ != animation_.drift()))) {
       orb_drift_ = animation_.drift();
@@ -362,16 +373,26 @@ private:
     }
     if (offset_ < 466) {
       const Paint face(layer, -offset_);
-      draw_theme(face, animation_, style_);
+      if (standby.mix < 0.5f) {
+        draw_theme(face, animation_, style_);
+        if (standby.ringing)
+          face.text(103, 350, 260, locale_("Time's up", "Fin del temporizador"),
+                    lv_color_hex(0xffbf76), &lv_font_montserrat_16);
+      } else
+        StandbyView::draw(face, standby, dial_, lv_color_hsv_to_rgb(style_.hue(), 65, 100), locale_,
+                          assistant_.online(), settings_.muted);
+      if (standby.mix > 0 && standby.mix < 1)
+        face.pill(233, 233, 466, 466, lv_color_black(),
+                  std::lround(255 * (1 - std::abs(2 * standby.mix - 1))), 0, nullptr, 0);
       if (watching())
-        face.pill(233, 370, 10, 10, lv_color_hex(0xffac70));
+        face.pill(233 + standby.dx(), 387 + standby.dy(), 10, 10, lv_color_hex(0xffac70));
     }
     for (Page page : {Page::Settings, detail_}) {
       const int dx = position(page) - offset_;
       if (std::abs(dx) >= 466)
         continue;
       if (page == Page::Style)
-        StyleView::draw(Paint(layer, dx), style_, settings_, locale_);
+        StyleView::draw(Paint(layer, dx), style_, settings_, dial_, locale_);
       else
         SettingsView::draw(Paint(layer, dx), page, settings_, assistant_.online(), device_label(),
                            provider, dragging_, on_reset != nullptr, wake_available_, wake_enabled_,
@@ -475,7 +496,11 @@ private:
     if (page_ == Page::Style) {
       if (x < 165 && y < 99)
         navigate(Page::Settings);
-      else
+      else if (std::abs(x - 233) <= 122 && std::abs(y - 387) <= 24) {
+        dial_ = static_cast<Dial>((static_cast<int>(dial_) + 1) % 3);
+        if (!dial_pref_.save(&dial_) || !esphome::global_preferences->sync())
+          ESP_LOGW("mimo", "Could not save standby clock");
+      } else
         StyleView::select(style_, x, y);
     } else if (page_ == Page::Info) {
       if (wake_available_ && y >= 226 && y <= 280 && x >= 82 && x <= 384)
@@ -517,6 +542,9 @@ private:
   bool wake_available_ = false, wake_enabled_ = false, persist_wake_ = false;
   Animation animation_;
   float amplitude_ = -1;
+  esphome::ESPPreferenceObject dial_pref_;
+  Dial dial_ = Dial::Digital;
+  bool ringing_ = false;
   Appearance style_, saved_style_;
   int orb_drift_ = 0;
   esphome::ESPPreferenceObject style_pref_;

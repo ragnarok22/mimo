@@ -3,6 +3,7 @@
 #include "appearance.h"
 #include "paint.h"
 #include "settings.h"
+#include "standby.h"
 #include <algorithm>
 #include <cstdio>
 
@@ -29,7 +30,8 @@ struct StyleView {
         style.selected = i;
   }
 
-  static void draw(const Paint& p, const Appearance& style, const Settings& s, Locale t) {
+  static void draw(const Paint& p, const Appearance& style, const Settings& s, Dial dial,
+                   Locale t) {
     const auto white = lv_color_hex(0xf1faff), cyan = lv_color_hex(0x63f1eb);
     const auto dark = lv_color_hex(0x132831);
     p.line(130, 56, 121, 65, 4, cyan);
@@ -62,8 +64,10 @@ struct StyleView {
     p.pill(233, motion_y, right - left + 10, 10, dark);
     p.pill((pos + left) / 2, motion_y, pos - left + 10, 10, cyan);
     p.pill(pos, motion_y, 23, 23, white);
-    p.text(98, 386, 270, t("Tap a color to edit", "Toca un color para editar"),
-           lv_color_hex(0x95b2c1), &lv_font_montserrat_16);
+    char mode[64];
+    std::snprintf(mode, sizeof(mode), "%s   %s", t("Standby", "Reposo"), Standby::label(dial, t));
+    p.pill(233, 387, 244, 45, dark);
+    p.text(111, 387, 244, mode, cyan, &lv_font_montserrat_16);
   }
 };
 } // namespace mimo

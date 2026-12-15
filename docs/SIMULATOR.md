@@ -70,3 +70,25 @@ Edit `voice.local.toml` locally. Set `url` and optionally set `pipeline` to an A
 - **Voice timeout** — speak after the first tap, check microphone permission and inspect the selected pipeline. A turn has a 20-second capture limit and a 60-second Assist processing limit.
 
 The desktop client makes a direct [Assist pipeline](https://developers.home-assistant.io/docs/voice/pipelines/) request. It does not register an ESPHome device or supply a room. Name the target explicitly when testing home control.
+
+## Standby
+
+Use the moon in Settings to choose the idle delay, or Never. In **Face & color**, tap **Standby** to cycle Digital, Analog and the original sleeping face. The first tap wakes without starting a turn. Wake detection, when enabled, keeps its amber indicator and can wake Mimo into a conversation.
+
+Press **6** in the offline simulator to preview the saved choice with the Mac's clock. A clock appears only after the hardware has received valid time from Home Assistant. The device dims the panel, shifts the clock a few pixels each minute and leaves the CPU and network running. An active voice session never times out to standby.
+
+On the ESP32, the soonest running Assist timer appears with a countdown ring. Paused timers are skipped. Completion shows a visual notice for 12 seconds. This feature provides no audible alarm. The desktop Assist client has no satellite timer feed.
+
+### Optional Home Assistant cards
+
+In Home Assistant, look for the ESPHome action ending in `_standby_cards` for your Mimo. Send three short display strings from an automation. Replace the example action name and entity IDs with your own.
+
+```yaml
+action: esphome.mimo_standby_cards
+data:
+  alarm_text: "{{ states('input_text.next_alarm') }}"
+  weather_text: "{{ states('weather.home') }}"
+  home_text: "{{ states('input_text.home_summary') }}"
+```
+
+Use an empty string to hide a card. Each update replaces all three values. Keep each to 14 characters and use text suitable for anyone in the room. Cards rotate every 12 seconds, expire after an hour and are never written to flash. Refresh on change and at least every 30 minutes. The clock works without this automation.

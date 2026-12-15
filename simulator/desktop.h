@@ -5,6 +5,7 @@
 #include "mimo/app.h"
 #include "setup-preview.h"
 #include "simulated-voice.h"
+#include <ctime>
 
 namespace mimo {
 
@@ -59,6 +60,14 @@ inline void simulate(lv_timer_t*) {
 
 inline void start_simulator(esphome::sdl::Sdl* panel, lv_obj_t* stage, lv_obj_t* qr) {
   app.device = nullptr;
+  lv_timer_create(
+      [](lv_timer_t*) {
+        auto now = std::time(nullptr);
+        std::tm local{};
+        if (localtime_r(&now, &local))
+          app.standby.set_time({local.tm_hour, local.tm_min, local.tm_mday, local.tm_mon + 1});
+      },
+      1000, nullptr);
   lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x202c36), 0);
   lv_obj_set_style_radius(stage, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_clip_corner(stage, true, 0);

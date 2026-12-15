@@ -3,6 +3,7 @@
 #include "mimo/gesture.h"
 #include "mimo/onboarding.h"
 #include "mimo/settings.h"
+#include "mimo/standby.h"
 #include "mimo/voice-driver.h"
 #include "simulated-voice.h"
 #include <algorithm>
@@ -11,6 +12,34 @@
 #include <cstring>
 
 using namespace mimo;
+
+static void standby_checks() {
+  Standby s;
+  assert(!s.clock.valid());
+  s.set_time({0, 3, 1, 1});
+  assert(s.clock.valid());
+  struct Item {
+    unsigned seconds_left, total_seconds;
+    bool is_active;
+  };
+  const Item timers[] = {{3, 30, false}, {8, 60, true}, {5, 15, true}, {0, 1, true}};
+  assert((Countdown::next(timers) == Countdown{5, 15, 2}));
+  s.cards("07:30", "Nublado", "2 luces", 0);
+  char out[96];
+  assert(s.detail({}, out, sizeof(out)) == "Alarm   07:30");
+  for (uint32_t i = 0; i <= 512; i += 16)
+    s.update(i, true);
+  assert(s.mix == 1 && !s.update(528, true));
+  s.update(12000, true);
+  assert(s.detail({Language::Spanish}, out, sizeof(out)) == "Tiempo   Nublado");
+  s.update(3600000, true);
+  assert(s.detail({}, out, sizeof(out)).empty());
+  s.finished(UINT32_MAX - 500);
+  s.update(750, false);
+  assert(s.ringing && s.mix < 1);
+  s.update(12500, false);
+  assert(!s.ringing);
+}
 
 static void interaction() {
   Assistant a;
@@ -287,6 +316,7 @@ int main() {
   interaction();
   privacy_and_sleep();
   gestures();
+  standby_checks();
   simulation();
   interrupted_motion();
   std::puts("Mimo logic checks passed");
