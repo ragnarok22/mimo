@@ -10,6 +10,7 @@ import sys
 import tomllib
 from pathlib import Path
 
+from dotenv import dotenv_values
 from yarl import URL
 
 from .assist import Assist, Config, VoiceError, list_pipelines
@@ -19,19 +20,20 @@ from .audio import Audio
 def settings():
     path = Path("voice.local.toml")
     try:
+        env = dotenv_values(".env", interpolate=False)
         values = tomllib.loads(path.read_text()) if path.exists() else {}
-        url = values.get("url") or input(
-            "Home Assistant base URL (including http:// or https://): "
-        )
-        token = values.get("token")
+        url = (env.get("HA_URL") or "").strip() or values.get("url", "").strip()
+        token = (env.get("HA_TOKEN") or "").strip() or values.get("token", "").strip()
+        if not url:
+            url = input("Home Assistant base URL (including http:// or https://): ").strip()
         if not token:
             if not sys.stdin.isatty():
-                raise VoiceError("Enter the token from a terminal or configure voice.local.toml.")
-            token = getpass.getpass("Home Assistant long-lived access token: ")
-        config = Config(URL(url.strip()), token.strip(), values.get("pipeline", "").strip())
+                raise VoiceError("Set HA_TOKEN in .env, set token in voice.local.toml or use a terminal.")
+            token = getpass.getpass("Home Assistant long-lived access token: ").strip()
+        config = Config(URL(url), token, values.get("pipeline", "").strip())
     except (ValueError, AttributeError, OSError, EOFError):
         raise VoiceError(
-            "Check the base URL and token in voice.local.toml or the prompts."
+            "Check the base URL and token in .env, voice.local.toml or the prompts."
         ) from None
     if config.url.scheme == "http":
         logging.getLogger("mimo").warning(

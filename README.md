@@ -21,7 +21,7 @@ Click the face to try a simulated conversation. Drag left to open settings, then
 
 ## Talk to your Home Assistant from the Mac
 
-After setup, run `make dev-voice`. Enter the Home Assistant base URL and a long-lived access token at the local prompts. Mimo uses your preferred Assist pipeline, the Mac's default microphone and its speaker. No ESP32 is required.
+After setup, run `make dev-voice`. To skip the prompts, set `HA_URL` and `HA_TOKEN` in [`.env` in the project root](docs/SIMULATOR.md#optional-local-settings). Mimo asks only for the missing Home Assistant base URL or long-lived access token. It uses your preferred Assist pipeline, the Mac's default microphone and its speaker. No ESP32 is required.
 
 Tap the face or press **Space**, ask a question and pause. Tap again to interrupt. The mouth follows the returned audio. Live requests can control devices exposed to Assist. Start with a question such as “What time is it?”
 

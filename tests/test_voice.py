@@ -8,13 +8,15 @@ import tempfile
 import unittest
 import wave
 from array import array
+from contextlib import chdir
+from pathlib import Path
 from unittest.mock import patch
 
 import miniaudio as ma
 from aiohttp import WSMsgType, web
 from yarl import URL
 
-from voice.__main__ import check, launch
+from voice.__main__ import check, launch, settings
 from voice.assist import Assist, Config, VoiceError, download
 from voice.audio import Audio, amplitude
 
@@ -29,6 +31,38 @@ def speech():
 
 async def event(ws, run, kind, **data):
     await ws.send_json({"type": "event", "id": run, "event": {"type": kind, "data": data}})
+
+
+class VoiceSettingsTests(unittest.TestCase):
+    def setUp(self):
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        self.enterContext(chdir(directory))
+
+    def test_prompts_only_for_missing_credentials(self):
+        for env, ask_url, ask_token in (
+            (None, True, True),
+            ("HA_URL=https://ha.test\nHA_TOKEN='  '", False, True),
+            ("HA_URL=\nHA_TOKEN=fake", True, False),
+            ('HA_URL="https://ha.test"\nHA_TOKEN=fake', False, False),
+        ):
+            with (
+                self.subTest(env=env),
+                patch("sys.stdin.isatty", return_value=True),
+                patch("builtins.input", return_value="https://ha.test") as url_prompt,
+                patch("getpass.getpass", return_value="fake") as token_prompt,
+            ):
+                if env is not None:
+                    Path(".env").write_text(env)
+                self.assertEqual(settings(), Config(URL("https://ha.test"), "fake"))
+                self.assertEqual(url_prompt.called, ask_url)
+                self.assertEqual(token_prompt.called, ask_token)
+
+    def test_dotenv_overrides_toml_per_field(self):
+        Path(".env").write_text("HA_URL=https://ha.test\nHA_TOKEN=")
+        Path("voice.local.toml").write_text(
+            'url = "https://old.test"\ntoken = "local"\npipeline = "es"'
+        )
+        self.assertEqual(settings(), Config(URL("https://ha.test"), "local", "es"))
 
 
 class VoiceTests(unittest.IsolatedAsyncioTestCase):

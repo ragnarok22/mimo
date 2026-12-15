@@ -22,6 +22,7 @@ Tools and frameworks are installed from upstream during setup and compilation. T
 | [Montserrat Latin 500](https://www.npmjs.com/package/@fontsource/montserrat/v/5.3.1), copyright 2011 The Montserrat Project Authors, bundled as WOFF for Spanish glyphs | [SIL Open Font License 1.1](assets/fonts/OFL.txt) |
 | LVGL's built-in [Montserrat](https://github.com/JulietaUla/Montserrat/blob/master/OFL.txt) and [Font Awesome Free 5](https://github.com/FortAwesome/Font-Awesome/blob/5.x/LICENSE.txt) font data | SIL Open Font License 1.1 |
 | [aiohttp](https://github.com/aio-libs/aiohttp) (desktop voice) | Apache-2.0 AND MIT |
+| [python-dotenv](https://github.com/theskumar/python-dotenv) (desktop voice) | BSD-3-Clause |
 | [yarl](https://github.com/aio-libs/yarl) (desktop voice) | Apache-2.0 |
 | [Pyminiaudio](https://github.com/irmen/pyminiaudio) (desktop voice) | MIT |
 | [SDL2](https://github.com/libsdl-org/SDL/tree/SDL2) | [zlib](https://github.com/libsdl-org/SDL/blob/SDL2/LICENSE.txt) |

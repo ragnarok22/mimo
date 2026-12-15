@@ -41,7 +41,7 @@ ESPHome stores desktop preferences at `~/.esphome/prefs/mimo-simulator.prefs`. F
 1. In Home Assistant, open **Settings → Voice assistants**. Choose a preferred assistant with speech recognition, a conversation agent and text-to-speech. Test it in Home Assistant first. For Spanish, select a Spanish pipeline and a Spanish voice.
 2. In your Home Assistant profile, open **Security → Long-lived access tokens** and create a token for Mimo. Keep it private. It grants the permissions of its owner. A non-admin user with access to the devices you want to control is a good choice.
 3. From the checkout run `make setup` once, then `make dev-voice`. The command compiles the same native window and installs the optional Python audio and network packages with uv.
-4. Enter the root URL of your Home Assistant (for example, `http://homeassistant.local:8123`) and paste the token into the hidden prompt. Input stays local to this launch. Use HTTPS with a trusted certificate when possible. Plain HTTP exposes credentials and audio to anyone who can intercept that traffic. Only use it on a trusted LAN.
+4. If prompted, enter the root URL of your Home Assistant (for example, `http://homeassistant.local:8123`) and paste the token into the hidden prompt. Input stays local to this launch. See [Optional local settings](#optional-local-settings) to skip either prompt. Use HTTPS with a trusted certificate when possible. Plain HTTP exposes credentials and audio to anyone who can intercept that traffic. Only use it on a trusted LAN.
 5. Wait for **Connected**. Tap the face or press **Space** and allow microphone access when macOS asks. Say “¿Qué hora es?” and pause. If granting permission takes a while, start another turn.
 
 Press **W** in live voice mode to toggle [server-side wake detection](WAKE-WORD.md). This streams audio even while the face sleeps. The live simulator starts with wake detection off on every launch.
@@ -52,14 +52,23 @@ In push-to-talk mode the default input opens after Assist starts a turn and clos
 
 ### Optional local settings
 
-To avoid entering the URL on every launch, copy the example from the project root.
+Add either or both values to `.env` in the project root:
+
+```dotenv
+HA_URL=http://homeassistant.local:8123
+HA_TOKEN=YOUR_LONG_LIVED_ACCESS_TOKEN
+```
+
+`make dev-voice` and `make voice-check` look up each value in `.env` first, then `voice.local.toml`. They prompt only for missing or blank values. Use a Home Assistant long-lived access token for `HA_TOKEN`, not the ESPHome encryption key.
+
+To select a specific Assist pipeline or configure credentials in TOML, copy the example from the project root:
 
 ```sh
 cp -n voice.example.toml voice.local.toml
 chmod 600 voice.local.toml
 ```
 
-Edit `voice.local.toml` locally. Set `url` and optionally set `pipeline` to an Assist pipeline ID. Omit `pipeline` to use the preferred assistant. Omit `token` to keep the hidden prompt. An explicit token is stored as plain text in this ignored file. Keep it out of commits, screenshots and ESPHome's `secrets.yaml`. Revoke it in your Home Assistant profile when finished.
+In `voice.local.toml`, set `url`, `token` or `pipeline` as needed. Omit `pipeline` to use the preferred assistant. Both files are ignored by Git and store credentials as plain text. Keep tokens out of commits, screenshots and ESPHome's `secrets.yaml`. Revoke them in your Home Assistant profile when finished.
 
 ### Troubleshooting
 
