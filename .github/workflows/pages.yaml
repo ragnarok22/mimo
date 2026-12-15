@@ -83,7 +83,7 @@ jobs:
           jq -e --arg sha "$GITHUB_SHA" '.version == $sha and .profile == "factory"' manifest.json
           mkdir -p es
           for file in index.html es/index.html sitemap.xml favicon.svg mimo-social.png \
-                      style.css app.mjs locales.mjs language.mjs flash.mjs esptool.mjs mimo.factory.bin; do
+                      style.css app.mjs locales.mjs language.mjs flash.mjs gaze.mjs esptool.mjs mimo.factory.bin; do
             curl --fail --show-error --silent --retry 3 --max-time 60 "$base/${file%index.html}?v=$GITHUB_SHA" -o "$file"
           done
           python3 scripts/check-installer-pages.py .

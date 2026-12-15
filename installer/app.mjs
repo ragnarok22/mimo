@@ -1,10 +1,10 @@
 import {locales} from './locales.mjs';
 import {bindLanguage} from './language.mjs';
+import {bindGaze} from './gaze.mjs';
 import {checkBoard, flash, getImage} from './flash.mjs';
 
 const $ = id => document.getElementById(id);
 const messages = {
-  idle: ['Choose the serial port in Chrome or Edge. This step only checks the board.', 'Elige el puerto serie en Chrome o Edge. Este paso solo comprueba la placa.'],
   unsupported: ['Use desktop Chrome or Edge over HTTPS for USB access.', 'Abre esta página por HTTPS en Chrome o Edge en una computadora.'],
   checking: ['Checking the board and firmware…', 'Comprobando la placa y el firmware…'],
   ready: ['ESP32-S3 · 32 MB verified. Confirm the model before erasing.', 'ESP32-S3 · 32 MB verificados. Confirma el modelo antes de borrar.'],
@@ -32,7 +32,7 @@ function render(next = state) {
   document.body.dataset.state = state;
   $('cancel').hidden = $('prompt').hidden = !ready;
   progress.hidden = !writing;
-  $('status').textContent = messages[state][Number(es)];
+  $('status').textContent = state === 'idle' ? '' : messages[state][Number(es)];
   button.disabled = ready ? !consent.checked : ['unsupported', 'checking', 'writing'].includes(state);
   $('action').textContent = ready ? phrase('Erase & install', 'Borrar e instalar') :
     writing ? phrase('Installing', 'Instalando') :
@@ -102,3 +102,4 @@ window.addEventListener('beforeunload', event => {
   }
 });
 render();
+bindGaze(document.querySelector('.screen'));

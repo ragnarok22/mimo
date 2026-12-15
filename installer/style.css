@@ -16,7 +16,7 @@ button, summary { font: inherit; cursor: pointer; }
 button { color: inherit; border: 0; background: transparent; font-weight: 600; }
 button:disabled { opacity: .58; cursor: default; }
 :focus-visible { outline: 3px solid #188bbd; outline-offset: 5px; }
-header, footer, .brand, .nav, .buttons, .target, .eyebrow, .primary, label {
+header, footer, .brand, .nav, .buttons, .target, .primary, label {
   display: flex; align-items: center;
 }
 header, footer { justify-content: space-between; padding: 26px 0; }
@@ -26,10 +26,8 @@ header, footer { justify-content: space-between; padding: 26px 0; }
 .nav { gap: 24px; font-size: 14px; font-weight: 570; }
 #lang { text-decoration: none; border: 1px solid #bccac8; border-radius: 20px; padding: 7px 13px; }
 main { display: grid; grid-template-columns: .95fr 1.05fr; align-items: center; gap: 6%; margin: 25px 0 58px; }
-.install { padding: 18px 0 0; max-width: 500px; }
-.eyebrow { font-weight: 710; font-size: 12px; letter-spacing: .18em; color: var(--accent); gap: 12px; }
-.eyebrow i { width: 9px; height: 9px; background: #00a486; border-radius: 50%; box-shadow: 0 0 0 4px #d2eee5; margin: 0 3px; }
-h1 { font-size: clamp(3.5rem, 6.3vw, 5.6rem); font-weight: 680; line-height: 1.01; letter-spacing: -.073em; margin: 22px 0; text-wrap: balance; }
+.install { max-width: 500px; }
+h1 { font-size: clamp(3.5rem, 6.3vw, 5.6rem); font-weight: 680; line-height: 1.01; letter-spacing: -.073em; margin: 0 0 22px; text-wrap: balance; }
 :lang(es) h1 { font-size: clamp(3.2rem, 5.7vw, 5rem); }
 p { margin: 0; color: var(--muted); }
 .intro { font-size: clamp(1.05rem, 1.55vw, 1.3rem); max-width: 41ch; line-height: 1.48; letter-spacing: -.018em; }
@@ -40,7 +38,7 @@ p { margin: 0; color: var(--muted); }
 .buttons { gap: 14px; flex-wrap: wrap; }
 .primary { gap: 24px; border-radius: 52px; padding: 17px 26px; background: var(--ink); color: white; transition: background .2s; }
 .primary:enabled:hover { background: var(--accent); }
-#status { margin-top: 14px; min-height: 3em; max-width: 44ch; font-size: 14px; }
+#status:not(:empty) { margin-top: 14px; min-height: 3em; max-width: 44ch; font-size: 14px; }
 body:is([data-state=chip],[data-state=capacity],[data-state=failed],[data-state=error],[data-state=download]) #status { color: #a1351c; }
 #prompt { margin: 0 0 22px; }
 label { align-items: flex-start; gap: 10px; cursor: pointer; font-size: 15px; }
@@ -60,8 +58,13 @@ progress { accent-color: var(--accent); width: 95%; height: 12px; margin-bottom:
   box-shadow: inset 0 0 0 3px #0c1317,inset 1px 3px 1px 3px #66737680, 0 0 0 1px #0006; }
 .cable { position: absolute; bottom: -3%; width: 4.5%; height: 24%; background: linear-gradient(90deg,#757a79,#eef2ed 42%,#fff 55%,#b7bab4 82%,#8f9494); box-shadow: 8px 0 13px #102f3544; }
 .cable::before { content: ""; position: absolute; left: -75%; width: 250%; height: 55%; border-radius: 0 0 17% 17%; background: linear-gradient(90deg,#9ba4a6,#fbfcf9 23%,#eceeea 74%,#939e9f); box-shadow: 0 4px 5px #24434633; }
-.expression { position: absolute; inset: 0; color: #5cebe9; animation: look 11s ease-in-out infinite; }
-.expression i { position: absolute; left: 26%; top: 31%; width: 13%; height: 23%; border-radius: 50% / 29%; background: linear-gradient(#a9fff4, #18dbfa); box-shadow: 0 0 15px #48ebfa4f; animation: blink 6.2s infinite; }
+.expression { position: absolute; inset: 0; color: #5cebe9;
+  translate: calc(var(--gaze-x, 0) * 8%) calc(var(--gaze-y, 0) * 7%);
+  transition: translate 180ms ease-out; }
+/* The eyes lead the smile. Their blink and progress animations use transform. */
+.expression i { position: absolute; left: 26%; top: 31%; width: 13%; height: 23%; border-radius: 50% / 29%; background: linear-gradient(#a9fff4, #18dbfa); box-shadow: 0 0 15px #48ebfa4f; animation: blink 6.2s infinite;
+  translate: calc(var(--gaze-x, 0) * 38%) calc(var(--gaze-y, 0) * 15%);
+  transition: translate 100ms ease-out; }
 .expression i+i { left: 61%; }
 .expression b { position: absolute; width: 15%; height: 15%; left: 42.5%; top: 51%; border: clamp(3px,.6vw,8px) solid transparent; border-bottom-color: currentColor; border-right-color: currentColor; border-radius: 50%; transform: rotate(45deg); }
 body[data-state=writing] .expression i { animation: breathe 1.6s ease-in-out infinite; }
@@ -69,6 +72,9 @@ body[data-state=done] .expression i { transform: scaleY(.48); animation: none; }
 @keyframes blink { 0%, 40%, 44%, 100% { transform: scaleY(1); } 41.7% { transform: scaleY(.085); } }
 @keyframes look { 0%, 35%, 65%, 100% { transform: translate(0); } 42%, 55% { transform: translate(-3%, -1%); } }
 @keyframes breathe { 50% { transform: scale(.9, .76); } }
+@media (hover: none) {
+  .expression { animation: look 11s ease-in-out infinite; }
+}
 .help { border-top: 1px solid #bdccc9; }
 details { border-bottom: 1px solid #bdccc9; }
 summary { list-style: none; padding: 18px 0; display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
@@ -88,7 +94,7 @@ footer { font-size: 14px; color: var(--muted); }
   .cable { width: 3.5%; }
   .expression b { border-width: 4px; }
   .target { margin: 20px 0; }
-  h1 { margin: 14px 0; }
+  h1 { margin-bottom: 14px; }
   header { padding: 16px 0; }
   .nav { gap: 14px; }
   .brand { font-size: 26px; }

@@ -2,6 +2,17 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { getImage, checkBoard, flash } from "../installer/flash.mjs";
+import { gazeDirection } from "../installer/gaze.mjs";
+
+test("the gaze follows the cursor relative to the round display and stays bounded", () => {
+  const screen = {left: 600, top: 120, width: 360, height: 360};
+  assert.deepEqual(gazeDirection(screen, 780, 300), [0, 0]);
+  const [x, y] = gazeDirection(screen, 720, 360);
+  assert.ok(x < 0 && y > 0 && x === -y);
+  const [right, up] = gazeDirection(screen, 20000, -5000);
+  assert.ok(right > -x && up < 0 && Math.hypot(right, up) < 1);
+  assert.deepEqual(gazeDirection({left: 0, top: 0, width: 180, height: 180}, 60, 120), [x, y]);
+});
 
 const data = new Uint8Array(0x10100);
 for (const offset of [0, 0x10000]) {
