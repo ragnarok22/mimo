@@ -5,3 +5,6 @@ secrets.yaml
 __pycache__/
 .DS_Store
 *.bmp
+
+# Desktop-only Home Assistant credentials
+voice.local.toml

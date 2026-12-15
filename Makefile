@@ -5,7 +5,7 @@ SOURCES := $(wildcard components/mimo/*.h simulator/*.h tests/*.cpp tests/*.h)
 PORT ?= $(firstword $(wildcard /dev/cu.usbmodem* /dev/ttyACM*))
 HOST ?= mimo.local
 
-.PHONY: setup dev simulator build flash ota logs test smoke lint format clean
+.PHONY: setup dev dev-voice test-voice simulator build flash ota logs test smoke lint format clean
 
 setup:
 	@command -v uv >/dev/null || brew install uv
@@ -15,6 +15,13 @@ setup:
 
 dev:
 	$(ESPHOME) run simulator.yaml
+
+dev-voice: simulator
+	uv run --locked --group voice python -m voice .esphome/build/mimo-simulator/.pioenvs/mimo-simulator/program
+
+test-voice:
+	$(ESPHOME) compile smoke.yaml
+	uv run --locked --group voice python -m unittest discover -s tests -p 'test_voice*.py' -v
 
 simulator:
 	$(ESPHOME) compile simulator.yaml

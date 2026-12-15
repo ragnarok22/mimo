@@ -1,0 +1,248 @@
+"""Run Assist over real loopback WebSocket and HTTP connections, with no hardware."""
+
+import asyncio
+import io
+import math
+import os
+import tempfile
+import unittest
+import wave
+from array import array
+from unittest.mock import patch
+
+import miniaudio as ma
+from aiohttp import WSMsgType, web
+from yarl import URL
+
+from voice.__main__ import launch
+from voice.assist import Assist, Config, VoiceError, download
+from voice.audio import Audio, amplitude
+
+
+def speech():
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as out:
+        out.setparams((1, 2, 16000, 0, "NONE", ""))
+        out.writeframes(array("h", (int(4096 * math.sin(i / 4)) for i in range(9600))).tobytes())
+    return buf.getvalue()
+
+
+async def event(ws, run, kind, **data):
+    await ws.send_json({"type": "event", "id": run, "event": {"type": kind, "data": data}})
+
+
+class VoiceTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.input = asyncio.Queue()
+        self.frames = asyncio.Queue()
+        self.audio = Audio([ma.Backend.NULL])  # Never request a real microphone in CI.
+        self.connections = []
+        self.run_count = 0
+        self.audio_requests = []
+        self.reject_auth = False
+        app = web.Application()
+        app.router.add_get("/api/websocket", self.websocket)
+        app.router.add_get("/api/tts_proxy/test.wav", self.tts)
+        self.runner = web.AppRunner(app)
+        await self.runner.setup()
+        site = web.TCPSite(self.runner, "127.0.0.1", 0)
+        await site.start()
+        self.config = Config(URL(f"http://127.0.0.1:{self.runner.addresses[0][1]}"), "fake", "es")
+        self.addAsyncCleanup(self.runner.cleanup)
+
+    async def websocket(self, request):
+        ws = web.WebSocketResponse()
+        await ws.prepare(request)
+        self.connections.append(ws)
+        await ws.send_json({"type": "auth_required"})
+        auth = await ws.receive_json()
+        if auth != {"type": "auth", "access_token": "fake"} or self.reject_auth:
+            await ws.send_json({"type": "auth_invalid"})
+            return ws
+        await ws.send_json({"type": "auth_ok"})
+        async for msg in ws:
+            value = msg.data if msg.type == WSMsgType.BINARY else msg.json()
+            if isinstance(value, dict) and value["type"] == "assist_pipeline/run":
+                self.run_count += 1
+            await self.input.put(value)
+        return ws
+
+    async def tts(self, request):
+        self.audio_requests.append(request.headers.get("Authorization"))
+        return web.Response(body=speech(), content_type="audio/wav")
+
+    async def next_input(self, kind):
+        async with asyncio.timeout(8):
+            while True:
+                item = await self.input.get()
+                if isinstance(item, bytes):
+                    if kind == "pcm":
+                        return item
+                elif item["type"] == kind:
+                    return item
+
+    async def frame(self, op, turn=0):
+        got, number, value = await asyncio.wait_for(self.frames.get(), 4)
+        self.assertEqual((got, number), (op, turn))
+        return value
+
+    async def start(self):
+        def emit(op, turn=0, value=0):
+            self.frames.put_nowait((op, turn, value))
+
+        self.assist = Assist(self.config, self.audio, emit)
+        self.reader = asyncio.StreamReader()
+        tasks = [
+            asyncio.create_task(self.assist.connect()),
+            asyncio.create_task(self.assist.controls(self.reader)),
+        ]
+
+        async def cleanup():
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            await self.assist.stop()
+
+        self.addAsyncCleanup(cleanup)
+        await self.frame("+")
+
+    def command(self, op, turn=1, value=65):
+        self.reader.feed_data(bytes([ord(op), turn, value]))
+
+    async def begin_turn(self):
+        run = await self.next_input("assist_pipeline/run")
+        self.assertEqual(run["pipeline"], "es")
+        self.assertEqual(run["input"], {"sample_rate": 16000})
+        self.assertEqual((run["start_stage"], run["end_stage"]), ("stt", "tts"))
+        ws, rid = self.connections[-1], run["id"]
+        await ws.send_json({"type": "result", "id": rid, "success": True})
+        await event(ws, rid, "run-start", runner_data={"stt_binary_handler_id": 42})
+        await event(ws, rid, "stt-start")
+        pcm = await self.next_input("pcm")
+        self.assertEqual(pcm[0], 42)
+        self.assertGreater(len(pcm), 1)
+        self.assertEqual(len(pcm) % 2, 1)
+        return ws, rid
+
+    async def respond(self, ws, rid):
+        await event(ws, rid, "stt-vad-end")
+        async with asyncio.timeout(3):
+            while await self.next_input("pcm") != b"*":
+                pass
+        await event(ws, rid, "stt-end")
+        await event(ws, rid, "intent-end")
+        await asyncio.sleep(0.12)
+        await event(ws, rid, "tts-end", tts_output={"url": "/api/tts_proxy/test.wav"})
+        await event(ws, rid, "run-end")
+
+    async def test_native_simulator(self):
+        program = ".esphome/build/mimo-check/.pioenvs/mimo-check/program"
+        with (
+            tempfile.TemporaryDirectory() as prefs,
+            patch.dict(os.environ, SDL_VIDEODRIVER="dummy", ESPHOME_PREFDIR=prefs),
+        ):
+            native = asyncio.create_task(launch(program, self.config, self.audio))
+            try:
+                for _ in range(2):
+                    ws, rid = await self.begin_turn()
+                    await asyncio.sleep(0.1)
+                    await self.respond(ws, rid)
+                    unsub = await self.next_input("unsubscribe_events")
+                    self.assertEqual(unsub["subscription"], rid)
+                self.assertEqual(await asyncio.wait_for(native, 6), 0)
+                self.assertEqual(self.audio_requests, [None, None])
+            finally:
+                native.cancel()
+                await asyncio.gather(native, return_exceptions=True)
+
+    async def test_speech_volume_and_cancel(self):
+        await self.start()
+        self.command("S")
+        ws, rid = await self.begin_turn()
+        await self.respond(ws, rid)
+        await self.frame("T", 1)
+        self.assertGreater(await self.frame("A", 1), 0)
+        self.command("V", value=17)
+        await asyncio.sleep(0.05)
+        self.assertAlmostEqual(self.audio._speaker.get_master_volume(), 0.17, places=4)
+        self.command("X")
+        await self.next_input("unsubscribe_events")
+        self.assertIsNone(self.audio._speaker)
+
+    async def test_stop_during_capture_and_stale_event(self):
+        await self.start()
+        self.command("S")
+        ws, rid = await self.begin_turn()
+        self.command("X")
+        self.assertEqual((await self.next_input("unsubscribe_events"))["subscription"], rid)
+        self.command("S", 2)
+        _, new_id = await self.begin_turn()
+        self.assertGreater(new_id, rid + 1)
+        await event(ws, rid, "error", code="late")
+        await event(ws, new_id, "stt-end")
+        await event(ws, new_id, "intent-end")
+        await event(ws, new_id, "run-end")
+        await self.frame("T", 2)
+        await self.frame("D", 2)
+        self.assertEqual(self.audio_requests, [])
+
+    async def test_error_then_reconnect_without_replay(self):
+        await self.start()
+        self.command("S")
+        ws, rid = await self.begin_turn()
+        with self.assertLogs("mimo", "ERROR") as logs:
+            await event(ws, rid, "error", code="stt-no-text-recognized", message="PRIVATE")
+            await self.frame("E", 1)
+        self.assertNotIn("PRIVATE", str(logs.output))
+        self.command("S", 2)
+        await self.begin_turn()
+        await ws.close()
+        await self.frame("-")
+        await self.frame("+")
+        self.assertEqual(len(self.connections), 2)
+        self.assertEqual(self.run_count, 2)
+
+    async def test_invalid_pipeline_and_missing_speech(self):
+        await self.start()
+        self.command("S")
+        rid = (await self.next_input("assist_pipeline/run"))["id"]
+        await self.connections[-1].send_json(
+            {"type": "result", "id": rid, "success": False, "error": {"code": "pipeline-not-found"}}
+        )
+        await self.frame("E", 1)
+        self.command("S", 2)
+        ws, rid = await self.begin_turn()
+        await event(ws, rid, "stt-end")
+        await event(ws, rid, "intent-end")
+        await event(ws, rid, "tts-start")
+        await event(ws, rid, "run-end")
+        await event(ws, rid, "error", code="timeout")
+        await self.frame("T", 2)
+        await self.frame("E", 2)
+        self.assertIsNone(self.audio._speaker)
+
+    async def test_capture_limit(self):
+        await self.start()
+        with patch("voice.assist.CAPTURE_TIMEOUT", 0.3):
+            self.command("S")
+            await self.begin_turn()
+            await self.frame("E", 1)
+            await self.next_input("unsubscribe_events")
+
+    async def test_auth_rejected(self):
+        self.reject_auth = True
+        client = Assist(self.config, self.audio, lambda *_: self.fail("Unexpected event"))
+        with self.assertRaisesRegex(VoiceError, "Authentication"):
+            await asyncio.wait_for(client.connect(), 3)
+        self.assertTrue(self.input.empty())
+
+    async def test_audio_url_and_credentials(self):
+        self.assertNotIn("fake", repr(self.config))
+        for url in ("https://other.example/api/tts_proxy/x", "//other.example/file", "/api/config"):
+            with self.assertRaises(VoiceError):
+                await download(None, self.config.url, url)
+        for url in ("file:///tmp/demo", "https://user:pwd@example.org", "https://example.org/api"):
+            with self.assertRaises(ValueError):
+                Config(URL(url), "fake")
+        self.assertEqual(amplitude([0] * 32), 0)
+        self.assertEqual(amplitude([-30000, 30000]), 255)

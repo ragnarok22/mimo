@@ -19,6 +19,8 @@ jobs:
       - run: make test
       - name: Compile and exercise the native simulator
         run: make smoke
+      - name: Exercise desktop voice against a local Assist fixture
+        run: make test-voice
 
   firmware:
     runs-on: ubuntu-24.04

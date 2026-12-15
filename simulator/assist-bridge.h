@@ -1,0 +1,108 @@
+#pragma once
+
+#include "mimo/app.h"
+#include <cerrno>
+#include <cstdlib>
+#include <sys/socket.h>
+#include <unistd.h>
+
+namespace mimo {
+
+// Only the dev-voice launcher supplies this private socket. Each frame has three bytes:
+// operation, turn number, value. The UI never receives credentials or raw audio.
+class AssistBridge {
+public:
+  bool attach() {
+    const char* value = std::getenv("MIMO_VOICE_FD");
+    if (!value)
+      return false;
+    fd_ = std::atoi(value);
+#ifdef SO_NOSIGPIPE
+    int yes = 1;
+    setsockopt(fd_, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof(yes));
+#endif
+    app.provider = "Home Assistant Assist";
+    return true;
+  }
+
+  void command(Command cmd) {
+    if (cmd == Command::Start)
+      ++turn_;
+    send_frame(cmd == Command::Start ? 'S' : 'X', app.settings().volume);
+  }
+
+  void volume(uint8_t value) { send_frame('V', value); }
+
+  void poll() {
+    // Bound the work per LVGL tick and tolerate partial stream reads.
+    for (int i = 0; fd_ >= 0 && i < 32; ++i) {
+      const auto n = ::recv(fd_, frame_ + used_, sizeof(frame_) - used_, MSG_DONTWAIT);
+      if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR))
+        return;
+      if (n <= 0) {
+        disconnect();
+        return;
+      }
+      used_ += n;
+      if (used_ == sizeof(frame_)) {
+        used_ = 0;
+        receive(frame_[0], frame_[1], frame_[2]);
+      }
+    }
+  }
+
+private:
+  void disconnect() {
+    ::close(fd_);
+    fd_ = -1;
+    app.connected(false);
+    ESP_LOGE("mimo", "Voice helper stopped. Restart make dev-voice.");
+  }
+
+  void send_frame(uint8_t op, uint8_t value) {
+    if (fd_ < 0)
+      return;
+    const uint8_t bytes[]{op, turn_, value};
+    int flags = MSG_DONTWAIT;
+#ifdef MSG_NOSIGNAL
+    flags |= MSG_NOSIGNAL;
+#endif
+    // Fail closed if the helper is no longer consuming commands, especially Stop.
+    if (::send(fd_, bytes, sizeof(bytes), flags) != sizeof(bytes))
+      disconnect();
+  }
+
+  void receive(uint8_t op, uint8_t turn, uint8_t value) {
+    if (op == '+' || op == '-') {
+      app.connected(op == '+');
+      return;
+    }
+    if (turn != turn_)
+      return;
+    switch (op) {
+    case 'T':
+      app.thinking();
+      break;
+    case 'A':
+      if (!app.is_speaking())
+        app.speaking();
+      app.set_amplitude(value / 255.0f);
+      break;
+    case 'D':
+      app.finished();
+      break;
+    case 'E':
+      app.failed();
+      break;
+    }
+  }
+
+  int fd_ = -1;
+  uint8_t turn_ = 0;
+  uint8_t frame_[3]{};
+  size_t used_ = 0;
+};
+
+inline AssistBridge assist_bridge;
+
+} // namespace mimo
