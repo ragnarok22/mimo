@@ -32,7 +32,7 @@ simulator/simulated-voice.h              ESPHome voice_assistant
 
 `animation.h` interpolates from the current pose when the state changes. It schedules blinks and gaze targets independently and smooths the mouth with separate attack and release times. `face.h` turns a pose into gradients, rounded strokes and arcs using `paint.h`. A different renderer can consume the same state and amplitude without modifying a voice provider.
 
-LVGL runs a 16 ms animation timer. Unchanged poses skip redraws; facial updates invalidate only the central region. Transitions slide pages over 265 ms. The buffer covers a quarter of the display. SDL receives native little-endian RGB565 and clips the panel to a circle. The device uses the display driver's wire order and physical circular aperture.
+LVGL runs a 16 ms animation timer. Unchanged poses skip redraws; facial updates invalidate only the central region. Transitions slide pages over 265 ms. SDL presents each LVGL flush, so the simulator uses a full-size RGB565 buffer to send a transition frame in one pass while retaining partial redraws. The simulator clips the panel to a circle. The device uses a quarter-screen buffer, the display driver's wire order and its physical circular aperture.
 
 `settings-view.h` lays out controls within the usable chords of the circle. `settings.h` stores five bytes in ESPHome preferences. Settings apply during a drag but commit on release, avoiding a flash write per frame. Change the preference key in `app.h` when changing the stored layout, or provide a migration.
 

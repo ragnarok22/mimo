@@ -1,6 +1,8 @@
 esphome:
   name: mimo-simulator
   loop_interval: 5ms
+  build_flags:
+    - -O2
   includes:
     - simulator
   on_boot:
@@ -18,6 +20,8 @@ packages:
 
 lvgl:
   byte_order: little_endian
+  # SDL presents each flush. Keep even a full page transition in a single flush.
+  buffer_size: 100%
 
 display:
   - platform: sdl
