@@ -14,7 +14,7 @@ import miniaudio as ma
 from aiohttp import WSMsgType, web
 from yarl import URL
 
-from voice.__main__ import launch
+from voice.__main__ import check, launch
 from voice.assist import Assist, Config, VoiceError, download
 from voice.audio import Audio, amplitude
 
@@ -220,6 +220,87 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
         await self.frame("T", 2)
         await self.frame("E", 2)
         self.assertIsNone(self.audio._speaker)
+
+    async def test_validation_failure_then_retry_on_same_connection(self):
+        await self.start()
+        with patch.object(self.audio, "capture", side_effect=AssertionError("Unexpected mic")):
+            for turn, stage in enumerate(("speech-to-text", "text-to-speech", "PRIVATE"), 1):
+                self.command("S", turn)
+                run = await self.next_input("assist_pipeline/run")
+                with self.assertLogs("mimo", "ERROR") as logs:
+                    await self.connections[0].send_json(
+                        {
+                            "type": "result",
+                            "id": run["id"],
+                            "success": False,
+                            "error": {
+                                "code": "validation-error",
+                                "message": f"the pipeline does not support {stage}",
+                            },
+                        }
+                    )
+                    await self.frame("E", turn)
+                message = logs.output[0]
+                self.assertIn("make voice-check", message)
+                self.assertNotIn("PRIVATE", message)
+                if stage != "PRIVATE":
+                    self.assertIn(f"lacks {stage}", message)
+                self.assertTrue(self.input.empty())
+        self.command("S", 4)
+        ws, rid = await self.begin_turn()
+        await event(ws, rid, "stt-end")
+        await event(ws, rid, "intent-end")
+        await event(ws, rid, "run-end")
+        await self.frame("T", 4)
+        await self.frame("D", 4)
+        self.assertEqual(len(self.connections), 1)
+
+    async def inspect(self, pipeline):
+        config = Config(self.config.url, self.config.token, pipeline)
+        with patch("sys.stdout", new_callable=io.StringIO) as output:
+            task = asyncio.create_task(check(config))
+            self.addCleanup(task.cancel)
+            request = await self.next_input("assist_pipeline/pipeline/list")
+            await self.connections[-1].send_json(
+                {
+                    "type": "result",
+                    "id": request["id"],
+                    "success": True,
+                    "result": {
+                        "preferred_pipeline": "en",
+                        "pipelines": [
+                            {"id": "en", "name": "English", "stt_engine": None, "tts_engine": None},
+                            {
+                                "id": "es",
+                                "name": "Español",
+                                "stt_engine": "stt.whisper",
+                                "tts_engine": "tts.piper",
+                                "private": "PRIVATE",
+                            },
+                        ],
+                    },
+                }
+            )
+            await asyncio.wait_for(task, 3)
+            return output.getvalue()
+
+    async def test_inspect_preferred_and_override_without_voice_run(self):
+        default = await self.inspect("")
+        self.assertIn('"English" [selected, preferred]', default)
+        self.assertIn("Speech-to-text: None", default)
+        self.assertIn("Text-to-speech: None", default)
+        override = await self.inspect("es")
+        self.assertIn('"Español" [selected]', override)
+        self.assertIn('"English" [preferred]', override)
+        self.assertIn('pipeline = "es"', override)
+        self.assertIn("stt.whisper", override)
+        self.assertIn("tts.piper", override)
+        self.assertNotIn("PRIVATE", override)
+        self.assertNotIn(self.config.token, override)
+        with self.assertRaisesRegex(VoiceError, "Selected assistant not found"):
+            await self.inspect("absent")
+        self.assertTrue(self.input.empty())
+        self.assertEqual(self.run_count, 0)
 
     async def test_capture_limit(self):
         await self.start()

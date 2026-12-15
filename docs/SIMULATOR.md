@@ -59,6 +59,7 @@ Edit `voice.local.toml` locally. Set `url` and optionally set `pipeline` to an A
 
 ### Troubleshooting
 
+- **Assist failed (validation-error)** — run `make voice-check` to see the assistant Mimo selected, the Home Assistant preference, and each pipeline's speech-to-text and text-to-speech engines. This reads configuration only. It does not test provider availability or send audio. For a standard pipeline, replace any **None** entries under **Settings → Voice assistants**. Some agents handle audio directly. Save and start another turn. To use a different assistant, copy its `pipeline = "..."` line into `voice.local.toml` and restart `make dev-voice`.
 - **Disconnected** — use the final base URL, without a dashboard path or login redirect. Ensure the Mac can reach the server and that any reverse proxy forwards WebSockets. The client reconnects automatically after network loss without replaying a request.
 - **Authentication failed** — check the token, then restart. The client exits on rejected credentials.
 - **No sound or speech** — check **System Settings → Privacy & Security → Microphone** for your terminal, the default macOS input and output, Mimo's mute and volume controls and the Assist debug trace. Common TTS formats include WAV and MP3. Audio must be available from the same Home Assistant origin through its TTS proxy and fit in 16 MiB.

@@ -21,6 +21,10 @@ class VoiceError(Exception):
     """A diagnostic safe to display, without transcripts, server URLs or secrets."""
 
 
+class RunRejected(VoiceError):
+    """Home Assistant rejected the request before registering a subscription."""
+
+
 @dataclass(frozen=True)
 class Config:
     url: URL
@@ -74,7 +78,67 @@ def pipeline_error(data):
     code = data.get("code", "")
     if not isinstance(code, str) or not re.fullmatch(r"[a-z0-9_-]{1,64}", code):
         code = "unknown"
+    if code == "validation-error":
+        # HA rejects an incomplete pipeline before opening the audio stream.
+        # Match known reasons without logging arbitrary server text or transcripts.
+        message = data.get("message")
+        for stage in ("speech-to-text", "text-to-speech"):
+            if message == f"the pipeline does not support {stage}":
+                return VoiceError(
+                    f"Assist failed ({code}). The selected assistant lacks {stage}. "
+                    "Configure it in Home Assistant → Settings → Voice assistants "
+                    "or run 'make voice-check' to inspect the selection."
+                )
+        return VoiceError(
+            f"Assist failed ({code}). Run 'make voice-check' to check the selected "
+            "assistant's speech-to-text and text-to-speech settings."
+        )
+    if code == "pipeline-not-found":
+        return VoiceError(
+            "Assist failed (pipeline-not-found). Run 'make voice-check' "
+            "and update the pipeline ID in voice.local.toml."
+        )
     return VoiceError(f"Assist failed ({code}). Check the pipeline in Home Assistant.")
+
+
+@contextlib.asynccontextmanager
+async def connection(config):
+    trace = aiohttp.TraceConfig()
+    trace.on_request_redirect.append(reject_redirect)
+    timeout = aiohttp.ClientTimeout(total=40, sock_connect=8)
+    async with (
+        aiohttp.ClientSession(timeout=timeout, trace_configs=[trace]) as session,
+        session.ws_connect(config.url / "api/websocket", heartbeat=20) as ws,
+    ):
+        async with asyncio.timeout(10):
+            if (await ws.receive_json()).get("type") != "auth_required":
+                raise VoiceError("Unexpected Home Assistant handshake.")
+            await ws.send_json({"type": "auth", "access_token": config.token})
+            if (await ws.receive_json()).get("type") != "auth_ok":
+                raise VoiceError("Authentication failed. Check the Home Assistant token.")
+        yield session, ws
+
+
+async def list_pipelines(config):
+    """Read Assist settings without subscribing, opening audio or running an intent."""
+    try:
+        async with asyncio.timeout(15), connection(config) as (_, ws):
+            await ws.send_json({"id": 1, "type": "assist_pipeline/pipeline/list"})
+            reply = await ws.receive_json()
+            if reply.get("type") != "result" or reply.get("id") != 1 or not reply.get("success"):
+                raise VoiceError("Home Assistant refused to list Assist pipelines. Check access.")
+            result = reply["result"]
+            pipelines = result["pipelines"]
+            if not isinstance(pipelines, list) or not all(
+                isinstance(item, dict)
+                and isinstance(item.get("id"), str)
+                and isinstance(item.get("name"), str)
+                for item in pipelines
+            ):
+                raise VoiceError("Unexpected Assist pipeline list.")
+            return result["preferred_pipeline"], pipelines
+    except (aiohttp.ClientError, OSError, ValueError, TypeError, AttributeError, KeyError) as exc:
+        raise VoiceError(f"Cannot inspect Assist pipelines ({type(exc).__name__}).") from None
 
 
 class Assist:
@@ -89,32 +153,17 @@ class Assist:
         self.turn = 0
 
     async def connect(self):
-        trace = aiohttp.TraceConfig()
-        trace.on_request_redirect.append(reject_redirect)
-        timeout = aiohttp.ClientTimeout(total=40, sock_connect=8)
-        async with aiohttp.ClientSession(timeout=timeout, trace_configs=[trace]) as session:
-            self.session = session
-            delay = 1
-            while True:
-                try:
-                    url = self.config.url / "api/websocket"
-                    async with session.ws_connect(url, heartbeat=20) as ws:
-                        await self._authenticate(ws)
-                        delay = 1
-                        await self._receive(ws)
-                except (aiohttp.ClientError, OSError, ValueError, TypeError, TimeoutError) as exc:
-                    LOG.warning("Home Assistant connection failed (%s).", type(exc).__name__)
-                LOG.warning("Disconnected. Retrying in %ss.", delay)
-                await asyncio.sleep(delay)
-                delay = min(30, delay * 2)
-
-    async def _authenticate(self, ws):
-        async with asyncio.timeout(10):
-            if (await ws.receive_json()).get("type") != "auth_required":
-                raise VoiceError("Unexpected Home Assistant handshake.")
-            await ws.send_json({"type": "auth", "access_token": self.config.token})
-            if (await ws.receive_json()).get("type") != "auth_ok":
-                raise VoiceError("Authentication failed. Check the Home Assistant token.")
+        delay = 1
+        while True:
+            try:
+                async with connection(self.config) as (self.session, ws):
+                    delay = 1
+                    await self._receive(ws)
+            except (aiohttp.ClientError, OSError, ValueError, TypeError, TimeoutError) as exc:
+                LOG.warning("Home Assistant connection failed (%s).", type(exc).__name__)
+            LOG.warning("Disconnected. Retrying in %ss.", delay)
+            await asyncio.sleep(delay)
+            delay = min(30, delay * 2)
 
     async def _receive(self, ws):
         self.ws = ws
@@ -181,6 +230,7 @@ class Assist:
             if self.events is events:
                 self.emit("A", turn, value)
 
+        rejected = False
         try:
             async with asyncio.timeout(65):
                 await ws.send_json(request)
@@ -201,6 +251,7 @@ class Assist:
             RuntimeError,
         ) as exc:
             if isinstance(exc, VoiceError):
+                rejected = isinstance(exc, RunRejected)
                 LOG.error("%s", exc)
             elif isinstance(exc, TimeoutError):
                 LOG.error("Voice timed out. Check microphone access and the Assist pipeline.")
@@ -212,7 +263,7 @@ class Assist:
         finally:
             if self.events is events:
                 self.events = None
-            if not ws.closed:
+            if not rejected and not ws.closed:
                 with contextlib.suppress(aiohttp.ClientError, OSError, TimeoutError):
                     async with asyncio.timeout(1):
                         await ws.send_json(
@@ -238,7 +289,7 @@ class Assist:
                             await ws.send_bytes(handler + msg)
                         continue
                     if msg["type"] == "result" and not msg.get("success"):
-                        raise pipeline_error(msg.get("error", {}))
+                        raise RunRejected(str(pipeline_error(msg.get("error", {}))))
                     if msg["type"] != "event":
                         continue
                     event = msg["event"]
