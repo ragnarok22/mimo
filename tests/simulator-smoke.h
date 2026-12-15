@@ -426,6 +426,17 @@ inline void run(esphome::sdl::Sdl* display) {
         case 115:
           check(app.language() == Language::Spanish, "change display language");
           capture("settings-es");
+          app.enable_wake_control(false);
+          app.provider = "Home Assistant";
+          app.set_tailnet_ip("100.100.20.42");
+          app.navigate(Page::Info);
+          break;
+        case 120:
+          check(std::string_view(app.device_label()) == "Tailscale 100.100.20.42",
+                "show the tailnet address");
+          capture("tailscale");
+          app.set_tailnet_ip("");
+          check(app.device_label() == app.device, "clear stale address on disconnect");
           ESP_LOGI("smoke", "Simulator checks passed");
           std::exit(0);
         }

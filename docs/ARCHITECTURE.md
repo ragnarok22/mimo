@@ -1,6 +1,6 @@
 # Architecture
 
-All three entry points import `modules/display.yaml`. ESPHome creates the LVGL screen, display buffer and input device; `mimo::App` mounts a single drawing surface on its `stage` object. ESPHome copies the included headers into its generated C++ project. Edits belong in `components/mimo/`, never in `.esphome/`.
+All display targets import `modules/display.yaml`. ESPHome creates the LVGL screen, display buffer and input device; `mimo::App` mounts a single drawing surface on its `stage` object. ESPHome copies the included headers into its generated C++ project. Edits belong in `components/mimo/`, never in `.esphome/`.
 
 ```text
 simulator.yaml                           device.yaml / factory.yaml
@@ -16,6 +16,8 @@ simulator/simulated-voice.h              ESPHome voice_assistant
                           |
                   LVGL 9 -> RGB565
 ```
+
+The optional [Tailscale profile](TAILSCALE.md) extends `device.yaml` with a separate build name, network component and diagnostics. Its IP sensor supplies a temporary device label. Only an Assist client can change voice availability.
 
 ## State and input
 
@@ -38,7 +40,7 @@ LVGL runs a 16 ms animation timer. Unchanged poses skip redraws; facial updates 
 
 ## Provider boundary
 
-`App::on_command` routes `Start` and `Stop` to the offline simulator, the desktop Assist bridge or the ESP32 Assist component. Providers call `connected`, `listening`, `thinking`, `speaking`, `finished` and `failed` on the main loop. `set_amplitude` takes a normalized level from 0 to 1; without measurements the mouth uses a gentle periodic motion. Audio-task callbacks should hand off values to the main loop before touching the UI.
+`App::on_command` routes `Start`, `Watch` and `Stop` to the offline simulator, the desktop Assist bridge or the ESP32 Assist component. Providers call `connected`, `listening`, `thinking`, `speaking`, `finished` and `failed` on the main loop. `set_amplitude` takes a normalized level from 0 to 1; without measurements the mouth uses a gentle periodic motion. Audio-task callbacks should hand off values to the main loop before touching the UI.
 
 The simulator generates syllables and pauses. Hardware uses the direct ESPHome `speaker` path. A pipeline end can precede the last audio samples, so `modules/voice.yaml` observes the component until it stops running. `on_settings` wires panel brightness, software microphone mute and DAC volume. All ESP32 pins, credentials, codecs and network services are outside the host build.
 

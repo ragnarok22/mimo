@@ -7,6 +7,8 @@
 #include "settings-view.h"
 #include "setup-view.h"
 #include "voice-driver.h"
+#include <string>
+#include <string_view>
 
 namespace mimo {
 
@@ -81,6 +83,19 @@ public:
       setup_.step = Step::Expired;
       setup_changed();
     }
+  }
+
+  // The tunnel can be ready before Assist pairs. Never infer one from the other.
+  void set_tailnet_ip(std::string_view ip) {
+    network_detail_.clear();
+    if (!ip.empty() && ip != "0.0.0.0")
+      network_detail_.assign("Tailscale ").append(ip);
+    if (surface_ && page_ == Page::Info)
+      lv_obj_invalidate(surface_);
+  }
+
+  const char* device_label() const {
+    return network_detail_.empty() ? device : network_detail_.c_str();
   }
 
   void connected(bool online) {
@@ -333,8 +348,9 @@ private:
     for (Page page : {Page::Settings, Page::Info}) {
       const int dx = static_cast<int>(page) * 466 - offset_;
       if (std::abs(dx) < 466)
-        SettingsView::draw(Paint(layer, dx), page, settings_, assistant_.online(), device, provider,
-                           dragging_, on_reset != nullptr, wake_available_, wake_enabled_, locale_);
+        SettingsView::draw(Paint(layer, dx), page, settings_, assistant_.online(), device_label(),
+                           provider, dragging_, on_reset != nullptr, wake_available_, wake_enabled_,
+                           locale_);
     }
   }
 
@@ -449,6 +465,7 @@ private:
     lv_obj_invalidate(surface_);
   }
 
+  std::string network_detail_;
   Locale locale_;
   esphome::ESPPreferenceObject language_pref_;
   Onboarding setup_;

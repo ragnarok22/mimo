@@ -5,7 +5,7 @@ SOURCES := $(wildcard factory/components/captive_portal/*.cpp factory/components
 PORT ?= $(firstword $(wildcard /dev/cu.usbmodem* /dev/ttyACM*))
 HOST ?= mimo.local
 
-.PHONY: setup dev dev-setup dev-voice voice-check test-voice simulator build build-factory flash-factory flash ota logs test smoke lint format clean help
+.PHONY: setup dev dev-setup dev-voice voice-check test-voice simulator build build-factory build-tailscale flash-factory flash flash-tailscale ota ota-tailscale logs test smoke lint format clean help
 
 setup: ## Install development dependencies and initialize local secrets
 	@command -v uv >/dev/null || brew install uv
@@ -38,6 +38,17 @@ build: ## Build personal firmware with local credentials and OTA
 
 build-factory: ## Build the universal QR setup image without local secrets
 	$(ESPHOME) compile factory.yaml
+
+build-tailscale: ## Build the optional personal Tailscale profile
+	$(ESPHOME) compile tailscale.yaml
+
+flash-tailscale: build-tailscale ## Install the Tailscale profile over USB (PORT=...)
+	@test -n "$(PORT)" || (echo "Connect USB or set PORT=/dev/cu.usbmodem…"; exit 1)
+	$(ESPHOME) upload tailscale.yaml --device "$(PORT)"
+
+ota-tailscale: HOST = mimo-vpn.local
+ota-tailscale: build-tailscale ## Update the Tailscale profile over Wi-Fi (HOST=...)
+	$(ESPHOME) upload tailscale.yaml --device "$(HOST)"
 
 flash-factory: build-factory ## Flash the QR setup image over USB (PORT=...)
 	@test -n "$(PORT)" || (echo "Connect USB or set PORT=/dev/cu.usbmodem…"; exit 1)
