@@ -27,15 +27,27 @@ voice_assistant:
     - lambda: mimo::app.connected(true);
   on_client_disconnected:
     - lambda: mimo::app.connected(false);
+  on_timer_finished:
+    - lambda: mimo::app.standby.finished(lv_tick_get());
   on_listening:
     - lambda: mimo::app.listening();
   on_stt_vad_end:
+    - lambda: mimo::app.mark(mimo::Mark::SpeechEnd);
     - lambda: mimo::app.thinking();
   on_stt_end:
+    - lambda: mimo::app.mark(mimo::Mark::Recognized);
     - lambda: mimo::app.thinking();
+  on_intent_start:
+    - lambda: mimo::app.mark(mimo::Mark::Intent);
+  on_intent_end:
+    - lambda: mimo::app.mark(mimo::Mark::Answer);
+  on_tts_end:
+    - lambda: mimo::app.mark(mimo::Mark::Synthesized);
   on_tts_start:
+    - lambda: mimo::app.mark(mimo::Mark::Synthesis);
     - lambda: mimo::app.speaking();
   on_tts_stream_start:
+    - lambda: mimo::app.mark(mimo::Mark::Audio);
     - lambda: mimo::app.speaking();
   on_error:
     - lambda: mimo::app.failed();

@@ -1,13 +1,13 @@
 #pragma once
 
-#include "paint.h"
 #include "settings.h"
+#include "style-view.h"
 #include <algorithm>
 #include <cstdio>
 
 namespace mimo {
 
-enum class Page { Face, Settings, Info };
+enum class Page { Face, Settings, Info, Style, Metrics };
 
 struct SettingsView {
   static constexpr int left = 90, right = 376;
@@ -15,7 +15,7 @@ struct SettingsView {
 
   static int slider_at(int x, int y) {
     if (x >= left - 12 && x <= right + 12) {
-      for (int row = 0; row < 3; ++row)
+      for (int row = 0; row < 2; ++row)
         if (std::abs(y - track(row)) <= 21)
           return row;
     }
@@ -48,7 +48,8 @@ struct SettingsView {
     p.text(138, 65, 190, page == Page::Info ? t("Device", "Dispositivo") : t("Settings", "Ajustes"),
            white, title);
     if (page == Page::Info) {
-      p.text(60, 117, 346, "Mimo", cyan, title);
+      p.pill(233, 112, 192, 40, surface);
+      p.text(137, 112, 192, t("Metrics  >", "Métricas  >"), cyan);
       p.text(48, 150, 370, device ? device : t("Desktop simulator", "Simulador"), white, small);
       p.text(48, 178, 370, provider ? provider : t("Simulated voice", "Voz simulada"), white);
       p.text(60, 206, 346, t.connection(online), status, small);
@@ -68,10 +69,9 @@ struct SettingsView {
     }
 
     p.language_button(347, 65, t);
-    const char* labels[] = {t("Volume", "Volumen"), t("Brightness", "Brillo"),
-                            t("Animation", "Animación")};
-    const int values[] = {settings.volume, settings.brightness, settings.motion};
-    for (int i = 0; i < 3; ++i) {
+    const char* labels[] = {t("Volume", "Volumen"), t("Brightness", "Brillo")};
+    const int values[] = {settings.volume, settings.brightness};
+    for (int i = 0; i < 2; ++i) {
       const int y = track(i);
       const int pos = left + (right - left) * values[i] / 100;
       char percent[6];
@@ -84,6 +84,13 @@ struct SettingsView {
         p.pill(pos, y, 40, 40, cyan, 80);
       p.pill(pos, y, 23, 23, white);
     }
+
+    p.pill(233, 268, 302, 52, surface);
+    for (int i = 0; i < 3; ++i)
+      p.pill(124 + 14 * i, 268, 16, 16, lv_color_hsv_to_rgb(177 + i * 55, 70, 100));
+    p.text(158, 268, 174, t("Face & color", "Cara y color"), white);
+    p.line(348, 262, 354, 268, 3, cyan);
+    p.line(354, 268, 348, 274, 3, cyan);
 
     const auto mic_color = settings.muted ? lv_color_hex(0xff997f) : cyan;
     p.pill(154, 340, 144, 58, surface);

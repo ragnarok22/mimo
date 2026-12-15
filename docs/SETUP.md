@@ -29,6 +29,17 @@ After `make setup`, run `make dev-setup`. Open the printed loopback address in a
 
 Use **J** for joining, **E** for retry, **W** for Wi-Fi connected, **A** for Assist connected, **T** for timeout and **R** for a new preview. Use `make dev-voice` separately for a real Assist conversation.
 
+## Install from the browser
+
+The [Mimo installer](https://ragnarok22.github.io/mimo/) is for a **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with 32 MB flash. Check the printed model including the **C**. USB identifies the chip and capacity only. The 1.75 has different wiring. Physical validation is still pending.
+
+1. Open the installer over HTTPS in Chrome or Edge on a computer. Connect a USB-C data cable and close any serial monitor.
+2. Choose **Connect device** and select the port. The installer downloads the public factory image, checks its SHA-256 and inspects the board. You can disconnect here without erasing flash.
+3. Back up any data you need. Confirm the model and choose **Erase & install**. This removes all previous firmware, Wi-Fi settings, pairings and preferences. Leave the cable connected through verification.
+4. If the board stays in the bootloader, unplug it and reconnect it without holding BOOT. Continue with [the QR setup](#on-your-phone).
+
+The page runs [esptool-js 0.7.1](https://github.com/espressif/esptool-js/releases/tag/v0.7.1) locally in the browser. Its Apache-2.0 license ships alongside the script. The Pages workflow builds `factory.yaml` in a clean checkout, checks the image header and project name, and packages only the factory image, its manifest and the installer files. Never publish a personal or Tailscale build.
+
 ## Prepare a unit over USB
 
 This profile is experimental until the [1.75C hardware checks](HARDWARE.md#physical-checks-still-required) pass. Confirm the exact board and 32 MB flash with `flash-id` before flashing. Use a blank board or clear previous firmware credentials and preferences before handing over a reused board. A normal USB update can preserve saved data.

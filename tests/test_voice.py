@@ -130,7 +130,9 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
             while await self.next_input("pcm") != b"*":
                 pass
         await event(ws, rid, "stt-end")
+        await event(ws, rid, "intent-start")
         await event(ws, rid, "intent-end")
+        await event(ws, rid, "tts-start")
         await asyncio.sleep(0.12)
         await event(ws, rid, "tts-end", tts_output={"url": "/api/tts_proxy/test.wav"})
         await event(ws, rid, "run-end")
@@ -248,6 +250,7 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
         ws, rid = await self.begin_turn()
         await self.respond(ws, rid)
         await self.frame("T", 1)
+        self.assertEqual([await self.frame("M", 1) for _ in range(6)], list(range(6)))
         self.assertGreater(await self.frame("A", 1), 0)
         self.command("V", value=17)
         await asyncio.sleep(0.05)
@@ -270,6 +273,7 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
         await event(ws, new_id, "intent-end")
         await event(ws, new_id, "run-end")
         await self.frame("T", 2)
+        self.assertEqual([await self.frame("M", 2) for _ in range(2)], [1, 3])
         await self.frame("D", 2)
         self.assertEqual(self.audio_requests, [])
 
@@ -310,6 +314,7 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
         await event(ws, rid, "run-end")
         await event(ws, rid, "error", code="timeout")
         await self.frame("T", 2)
+        self.assertEqual([await self.frame("M", 2) for _ in range(3)], [1, 3, 4])
         await self.frame("E", 2)
         self.assertIsNone(self.audio._speaker)
 
@@ -344,6 +349,7 @@ class VoiceTests(unittest.IsolatedAsyncioTestCase):
         await event(ws, rid, "intent-end")
         await event(ws, rid, "run-end")
         await self.frame("T", 4)
+        self.assertEqual([await self.frame("M", 4) for _ in range(2)], [1, 3])
         await self.frame("D", 4)
         self.assertEqual(len(self.connections), 1)
 

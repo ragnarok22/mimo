@@ -24,6 +24,17 @@ QUIET_END = {
 }
 
 
+# Wire values shared with mimo::Mark. Send events only, never transcripts.
+MARKS = {
+    "stt-vad-end": 0,
+    "stt-end": 1,
+    "intent-start": 2,
+    "intent-end": 3,
+    "tts-start": 4,
+    "tts-end": 5,
+}
+
+
 class VoiceError(Exception):
     """A diagnostic safe to display, without transcripts, server URLs or secrets."""
 
@@ -367,6 +378,8 @@ class Assist:
                             await ws.send_bytes(handler)
                         handler = None
                         self.emit("T", turn)
+                    if kind in MARKS:
+                        self.emit("M", turn, MARKS[kind])
                     if kind == "intent-end":
                         silent_reply = True
                     elif kind == "tts-start":

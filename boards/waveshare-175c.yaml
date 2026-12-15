@@ -79,6 +79,10 @@ binary_sensor:
     id: usb_power
 
 interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          mimo::app.metrics.memory_kib = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) / 1024;
   - interval: 10s
     then:
       - lambda: |-

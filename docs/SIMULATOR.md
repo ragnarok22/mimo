@@ -8,7 +8,7 @@
 | Click during a turn / Space | Cancel listening, thinking or speech |
 | Click while sleeping | Wake only |
 | Drag left on the face | Open settings |
-| Drag right off a slider track | Return to the face from either settings page |
+| Drag right off a slider track | Return to the face from any settings page |
 | Tab / Escape | Toggle settings / return to the face |
 | F12 | Save a BMP to `.esphome/snapshots/mimo-simulator/` |
 | Close the window | Quit |
@@ -29,7 +29,7 @@ The number row cancels the timed turn and previews the chosen state. Booting and
 
 - Tap **ES** to use Spanish or **EN** to return to English. The same control is available on the QR screen in `make dev-setup`. The display keeps this preference separately from audio, brightness and animation. Choose the language for spoken requests in Home Assistant.
 
-- Tap or drag the volume, brightness or animation tracks. Brightness has a 10% minimum. Animation scales idle and speech movement.
+- Tap or drag the volume and brightness tracks. Open **Face & color** for the Mimo face, the Kodor orb or Pixy pixel art. Tap one of five independent swatches and drag the spectrum to change its hue. **Motion** controls all three themes. At zero Mimo still communicates state changes. Swipe right to see the result. Brightness has a 10% minimum. Animation scales idle and speech movement.
 - Tap the microphone button to toggle mute. Tap the moon to cycle through 30 seconds, 1 minute, 5 minutes, 15 minutes and never.
 - Tap the connection row to view device and provider details. With `make dev` the connection is simulated. With `make dev-voice` this indicator tracks the authenticated WebSocket. Use the back chevron to go up one level.
 - To swipe home, start on a label or at the edge of the circle. A drag beginning on a slider belongs to that slider.
@@ -70,3 +70,41 @@ Edit `voice.local.toml` locally. Set `url` and optionally set `pipeline` to an A
 - **Voice timeout** — speak after the first tap, check microphone permission and inspect the selected pipeline. A turn has a 20-second capture limit and a 60-second Assist processing limit.
 
 The desktop client makes a direct [Assist pipeline](https://developers.home-assistant.io/docs/voice/pipelines/) request. It does not register an ESPHome device or supply a room. Name the target explicitly when testing home control.
+
+## Standby
+
+Use the moon in Settings to choose the idle delay, or Never. In **Face & color**, tap **Standby** to cycle Digital, Analog and the original sleeping face. The first tap wakes without starting a turn. Wake detection, when enabled, keeps its amber indicator and can wake Mimo into a conversation.
+
+Press **6** in the offline simulator to preview the saved choice with the Mac's clock. A clock appears only after the hardware has received valid time from Home Assistant. The device dims the panel, shifts the clock a few pixels each minute and leaves the CPU and network running. An active voice session never times out to standby.
+
+On the ESP32, the soonest running Assist timer appears with a countdown ring. Paused timers are skipped. Completion shows a visual notice for 12 seconds. This feature provides no audible alarm. The desktop Assist client has no satellite timer feed.
+
+### Optional Home Assistant cards
+
+In Home Assistant, look for the ESPHome action ending in `_standby_cards` for your Mimo. Send three short display strings from an automation. Replace the example action name and entity IDs with your own.
+
+```yaml
+action: esphome.mimo_standby_cards
+data:
+  alarm_text: "{{ states('input_text.next_alarm') }}"
+  weather_text: "{{ states('weather.home') }}"
+  home_text: "{{ states('input_text.home_summary') }}"
+```
+
+Use an empty string to hide a card. Each update replaces all three values. Keep each to 14 characters and use text suitable for anyone in the room. Cards rotate every 12 seconds, expire after an hour and are never written to flash. Refresh on change and at least every 30 minutes. The clock works without this automation.
+
+## Metrics
+
+Open **Settings → connection status → Metrics**. The upper rows show the current or most recent turn. A missing pair of events appears as `--`. The offline simulator can time a whole turn but has no speech services.
+
+| Reading | Interval or source |
+| --- | --- |
+| Recognition | End of voice activity to final STT event |
+| Agent | Intent start to intent end |
+| Synthesis | TTS start to TTS end |
+| First audio | End of voice activity to the desktop playback callback or the ESPHome TTS stream start event |
+| Full turn | Tap or wake detection through playback completion, excluding wake-word waiting |
+| Face FPS | LVGL render passes per second during the last full sampling interval on the awake face |
+| Memory | Free internal 8-bit heap on ESP32, peak process RSS on desktop, in KiB |
+
+Timings are measured locally as the events arrive. Audio buffering can add delay after the first audio event. Display refresh rate and physical speaker latency require separate bench measurements. The counters track completed turns, cancellations, provider errors, connection losses and reconnections for the current process only. No audio, transcript, credentials or metrics leave the device through this diagnostics feature.

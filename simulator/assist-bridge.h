@@ -91,7 +91,11 @@ private:
     case 'T':
       app.thinking();
       break;
+    case 'M':
+      app.mark(static_cast<Mark>(value));
+      break;
     case 'A':
+      app.mark(Mark::Audio);
       if (!app.is_speaking())
         app.speaking();
       app.set_amplitude(value / 255.0f);

@@ -116,6 +116,9 @@ inline void run_voice(esphome::sdl::Sdl* display) {
           break;
         case 5:
           if (app.state() == State::Idle) {
+            check(app.metrics.completed == 1 && app.metrics.elapsed.has_value() &&
+                      app.metrics.between(Mark::SpeechEnd, Mark::Audio).has_value(),
+                  "live voice stages");
             panel->process_key(SDLK_SPACE, true);
             ++step;
           }
@@ -287,6 +290,10 @@ inline void run(esphome::sdl::Sdl* display) {
     check(settings.volume > 80 && settings.brightness < 60 && settings.motion < 50 &&
               settings.timeout == 3 && settings.muted && app.state() == State::Muted,
           "restore settings and boot muted");
+    check(app.style().theme == Theme::Pixy && app.style().selected == 3 &&
+              app.style().hues[3] < 100,
+          "restore theme and custom hue");
+    check(app.dial() == Dial::Analog, "restore standby clock");
     ESP_LOGI("smoke", "Restart check passed");
     std::exit(0);
   }
@@ -404,26 +411,81 @@ inline void run(esphome::sdl::Sdl* display) {
         case 106:
           mouse(SDL_MOUSEBUTTONUP, 213, 281);
           break;
-        case 107:
-          mouse(SDL_MOUSEBUTTONDOWN, 312, 340);
-          break;
-        case 108:
-          mouse(SDL_MOUSEBUTTONUP, 312, 340);
-          break;
-        case 109:
-          mouse(SDL_MOUSEBUTTONDOWN, 154, 340);
-          break;
-        case 110:
-          mouse(SDL_MOUSEBUTTONUP, 154, 340);
+        case 111:
+          check(app.page() == Page::Style, "open style");
+          capture("style");
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 126);
           break;
         case 112:
+          mouse(SDL_MOUSEBUTTONUP, 233, 126);
+          break;
+        case 113:
+          mouse(SDL_MOUSEBUTTONDOWN, 213, 326);
+          break;
+        case 114:
+          mouse(SDL_MOUSEBUTTONUP, 213, 326);
+          break;
+        case 115:
+          check(app.style().theme == Theme::Kodor && app.settings().motion < 50, "orb and motion");
+          app.preview(State::Listening);
+          break;
+        case 121:
+          capture("kodor");
+          app.preview(State::Idle);
+          app.navigate(Page::Style);
+          break;
+        case 125:
+          mouse(SDL_MOUSEBUTTONDOWN, 341, 126);
+          break;
+        case 126:
+          mouse(SDL_MOUSEBUTTONUP, 341, 126);
+          break;
+        case 127:
+          mouse(SDL_MOUSEBUTTONDOWN, 297, 191);
+          break;
+        case 128:
+          mouse(SDL_MOUSEBUTTONUP, 297, 191);
+          break;
+        case 129:
+          mouse(SDL_MOUSEBUTTONDOWN, 340, 246);
+          break;
+        case 130:
+          mouse(SDL_MOUSEMOTION, 168, 246);
+          break;
+        case 131:
+          mouse(SDL_MOUSEBUTTONUP, 168, 246);
+          break;
+        case 132:
+          check(app.style().theme == Theme::Pixy && app.style().selected == 3 &&
+                    app.style().hues[3] < 100 && app.style().hues[0] == 127,
+                "independent hue");
+          capture("custom");
+          app.navigate(Page::Face);
+          break;
+        case 136:
+          capture("pixy");
+          app.navigate(Page::Settings);
+          break;
+        case 141:
+          mouse(SDL_MOUSEBUTTONDOWN, 312, 340);
+          break;
+        case 142:
+          mouse(SDL_MOUSEBUTTONUP, 312, 340);
+          break;
+        case 143:
+          mouse(SDL_MOUSEBUTTONDOWN, 154, 340);
+          break;
+        case 144:
+          mouse(SDL_MOUSEBUTTONUP, 154, 340);
+          break;
+        case 146:
           check(app.state() == State::Muted, "microphone toggle");
           mouse(SDL_MOUSEBUTTONDOWN, 347, 65);
           break;
-        case 113:
+        case 147:
           mouse(SDL_MOUSEBUTTONUP, 347, 65);
           break;
-        case 115:
+        case 149:
           check(app.language() == Language::Spanish, "change display language");
           capture("settings-es");
           app.enable_wake_control(false);
@@ -431,12 +493,54 @@ inline void run(esphome::sdl::Sdl* display) {
           app.set_tailnet_ip("100.100.20.42");
           app.navigate(Page::Info);
           break;
-        case 120:
+        case 154:
           check(std::string_view(app.device_label()) == "Tailscale 100.100.20.42",
                 "show the tailnet address");
           capture("tailscale");
           app.set_tailnet_ip("");
           check(app.device_label() == app.device, "clear stale address on disconnect");
+          app.navigate(Page::Settings);
+          break;
+        case 158:
+          app.navigate(Page::Style);
+          break;
+        case 162:
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 387);
+          break;
+        case 163:
+          mouse(SDL_MOUSEBUTTONUP, 233, 387);
+          break;
+        case 165:
+          check(app.dial() == Dial::Analog, "toggle standby");
+          app.standby.cards("07:30", "", "", lv_tick_get());
+          app.standby.set_timer({81, 125, 1});
+          app.preview(State::Sleeping);
+          break;
+        case 172:
+          check(app.standby.mix == 1 && !voice.running(), "sleep to analog clock");
+          capture("analog-es");
+          app.tap();
+          check(app.state() == State::Muted && !voice.running(), "wake respects mute");
+          app.navigate(Page::Info);
+          break;
+        case 177:
+          mouse(SDL_MOUSEBUTTONDOWN, 233, 112);
+          break;
+        case 178:
+          mouse(SDL_MOUSEBUTTONUP, 233, 112);
+          break;
+        case 182:
+          check(app.page() == Page::Metrics && app.metrics.cancelled == 1 &&
+                    app.metrics.fps.has_value() && app.metrics.memory_kib.has_value(),
+                "local diagnostics");
+          capture("metrics-es");
+          mouse(SDL_MOUSEBUTTONDOWN, 121, 65);
+          break;
+        case 183:
+          mouse(SDL_MOUSEBUTTONUP, 121, 65);
+          break;
+        case 186:
+          check(app.page() == Page::Info, "back from metrics");
           ESP_LOGI("smoke", "Simulator checks passed");
           std::exit(0);
         }
