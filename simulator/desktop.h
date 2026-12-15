@@ -12,9 +12,11 @@ namespace mimo {
 
 inline SimulatedVoice voice;
 
-// Cocoa can spend a full frame or more activating the app on the first click.
-// Request focus during setup, before the animation and voice timers start.
 inline void prepare_window() {
+  // We only use key events. Avoid starting Cocoa's text input service on the first shortcut.
+  SDL_StopTextInput();
+
+  // Request focus before the animation and voice timers start.
   const char* driver = SDL_GetCurrentVideoDriver();
   if (!driver || SDL_strcmp(driver, "cocoa") != 0 ||
       SDL_GetHintBoolean(SDL_HINT_MAC_BACKGROUND_APP, SDL_FALSE))
