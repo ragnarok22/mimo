@@ -1,0 +1,88 @@
+"""Launch the native simulator with a private, inherited channel to Assist."""
+
+import asyncio
+import getpass
+import logging
+import os
+import socket
+import sys
+import tomllib
+from pathlib import Path
+
+from yarl import URL
+
+from .assist import Assist, Config, VoiceError
+from .audio import Audio
+
+
+def settings():
+    path = Path("voice.local.toml")
+    try:
+        values = tomllib.loads(path.read_text()) if path.exists() else {}
+        url = values.get("url") or input(
+            "Home Assistant base URL (including http:// or https://): "
+        )
+        token = values.get("token")
+        if not token:
+            if not sys.stdin.isatty():
+                raise VoiceError("Enter the token from a terminal or configure voice.local.toml.")
+            token = getpass.getpass("Home Assistant long-lived access token: ")
+        config = Config(URL(url.strip()), token.strip(), values.get("pipeline", "").strip())
+    except (ValueError, AttributeError, OSError, EOFError):
+        raise VoiceError(
+            "Check the base URL and token in voice.local.toml or the prompts."
+        ) from None
+    if config.url.scheme == "http":
+        logging.getLogger("mimo").warning(
+            "HTTP sends token and audio unencrypted. Only use a trusted LAN."
+        )
+    return config
+
+
+async def launch(program, config, audio):
+    # There is no listening port. The simulator only inherits its end of this socket.
+    parent, child = socket.socketpair()
+    with parent, child:
+        process = await asyncio.create_subprocess_exec(
+            program,
+            env={**os.environ, "MIMO_VOICE_FD": str(child.fileno())},
+            pass_fds=(child.fileno(),),
+        )
+        child.close()
+        reader, writer = await asyncio.open_connection(sock=parent)
+
+        def emit(op, turn=0, value=0):
+            if not writer.is_closing():
+                writer.write(bytes((ord(op), turn, value)))
+
+        assist = Assist(config, audio, emit)
+        tasks = (
+            asyncio.create_task(assist.connect()),
+            asyncio.create_task(assist.controls(reader)),
+        )
+        try:
+            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for task in done:
+                task.result()
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            await assist.stop()
+            writer.close()
+            try:
+                await asyncio.wait_for(process.wait(), 1)
+            except TimeoutError:
+                process.terminate()
+                await process.wait()
+        return process.returncode
+
+
+if __name__ == "__main__":
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    try:
+        sys.exit(asyncio.run(launch(sys.argv[1], settings(), Audio())))
+    except VoiceError as exc:
+        sys.exit(str(exc))
+    except KeyboardInterrupt:
+        sys.exit(130)

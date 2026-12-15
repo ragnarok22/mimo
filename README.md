@@ -19,6 +19,14 @@ Setup installs missing `uv` and SDL2 tools via Homebrew, syncs the locked Python
 
 Click the face to try a simulated conversation. Drag left to open settings, then right to return. Press **1–9** for individual expressions, **Space** to talk or interrupt, and **Tab** for settings. See the [simulator guide](docs/SIMULATOR.md) for the full controls.
 
+## Talk to your Home Assistant from the Mac
+
+After setup, run `make dev-voice`. Enter the Home Assistant base URL and a long-lived access token at the local prompts. Mimo uses your preferred Assist pipeline, the Mac's default microphone and its speaker. No ESP32 is required.
+
+Tap the face or press **Space**, ask a question and pause. Tap again to interrupt. The mouth follows the returned audio. Live requests can control devices exposed to Assist. Start with a question such as “What time is it?”
+
+See [Live desktop voice](docs/SIMULATOR.md#live-desktop-voice) for permissions, optional configuration and troubleshooting. Use `make dev` for the offline simulator.
+
 ## Device
 
 The firmware targets the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with ESP-IDF and ESPHome's official Voice Assistant component. Configure Wi-Fi in `secrets.yaml` and follow the [hardware guide](docs/HARDWARE.md) before flashing. Real voice requests require Home Assistant with an Assist pipeline.
@@ -28,7 +36,9 @@ The firmware targets the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with ESP-IDF 
 | Command | Purpose |
 | --- | --- |
 | `make setup` | Install development dependencies and initialize secrets |
-| `make dev` | Build and run the native simulator |
+| `make dev` | Build and run the offline native simulator |
+| `make dev-voice` | Run the native simulator with a microphone and Home Assistant Assist |
+| `make test-voice` | Check the live path with loopback Assist and virtual audio devices |
 | `make simulator` | Compile the simulator only |
 | `make build` | Build factory and OTA firmware |
 | `make flash` | Build and flash over USB |

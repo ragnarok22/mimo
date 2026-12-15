@@ -19,6 +19,9 @@ Tools and frameworks are installed from upstream during setup and compilation. T
 | [ESP-IDF 5.5.6](https://github.com/espressif/esp-idf/tree/v5.5.6) | [Apache-2.0 and component-specific terms](https://github.com/espressif/esp-idf/blob/v5.5.6/LICENSE) |
 | [LVGL 9.6.0](https://github.com/lvgl/lvgl/tree/v9.6.0), copyright 2025 LVGL Kft | [MIT](https://github.com/lvgl/lvgl/blob/v9.6.0/LICENCE.txt) |
 | LVGL's built-in [Montserrat](https://github.com/JulietaUla/Montserrat/blob/master/OFL.txt) and [Font Awesome Free 5](https://github.com/FortAwesome/Font-Awesome/blob/5.x/LICENSE.txt) font data | SIL Open Font License 1.1 |
+| [aiohttp](https://github.com/aio-libs/aiohttp) (desktop voice) | Apache-2.0 AND MIT |
+| [yarl](https://github.com/aio-libs/yarl) (desktop voice) | Apache-2.0 |
+| [Pyminiaudio](https://github.com/irmen/pyminiaudio) (desktop voice) | MIT |
 | [SDL2](https://github.com/libsdl-org/SDL/tree/SDL2) | [zlib](https://github.com/libsdl-org/SDL/blob/SDL2/LICENSE.txt) |
 
 Firmware and host executables link ESPHome's GPLv3 runtime. When distributing such builds, comply with GPLv3 for the combined work, including providing the license and corresponding source with build instructions. Retain applicable copyright, license and notice files for linked libraries, fonts and board components. This repository distributes source rather than prebuilt executables.

@@ -13,7 +13,7 @@
 | F12 | Save a BMP to `.esphome/snapshots/mimo-simulator/` |
 | Close the window | Quit |
 
-On some Mac keyboards use **Fn + F12**. A normal turn listens for 2.6 seconds, thinks for 1.8 seconds and speaks for 3.5 seconds. The mouth responds to a synthetic amplitude signal. The simulator neither records nor plays sound. Volume is stored for testing; brightness changes the on-screen preview.
+On some Mac keyboards use **Fn + F12**. A normal turn listens for 2.6 seconds, thinks for 1.8 seconds and speaks for 3.5 seconds. The mouth responds to a synthetic amplitude signal. The offline simulator neither records nor plays sound. Volume is stored for testing; brightness changes the on-screen preview.
 
 ## Expression shortcuts
 
@@ -29,7 +29,39 @@ The number row cancels the timed turn and previews the chosen state. Booting and
 
 - Tap or drag the volume, brightness or animation tracks. Brightness has a 10% minimum. Animation scales idle and speech movement.
 - Tap the microphone button to toggle mute. Tap the moon to cycle through 30 seconds, 1 minute, 5 minutes, 15 minutes and never.
-- Tap the connection row to view device and provider details. The desktop connection is simulated. Use the back chevron to go up one level.
+- Tap the connection row to view device and provider details. With `make dev` the connection is simulated. With `make dev-voice` this indicator tracks the authenticated WebSocket. Use the back chevron to go up one level.
 - To swipe home, start on a label or at the edge of the circle. A drag beginning on a slider belongs to that slider.
 
 ESPHome stores desktop preferences at `~/.esphome/prefs/mimo-simulator.prefs`. For an independent session, run `ESPHOME_PREFDIR="$PWD/.build/preview" make dev`. To restore defaults, close the simulator and move its `.prefs` file aside.
+
+## Live desktop voice
+
+1. In Home Assistant, open **Settings → Voice assistants**. Choose a preferred assistant with speech recognition, a conversation agent and text-to-speech. Test it in Home Assistant first. For Spanish, select a Spanish pipeline and a Spanish voice.
+2. In your Home Assistant profile, open **Security → Long-lived access tokens** and create a token for Mimo. Keep it private. It grants the permissions of its owner. A non-admin user with access to the devices you want to control is a good choice.
+3. From the checkout run `make setup` once, then `make dev-voice`. The command compiles the same native window and installs the optional Python audio and network packages with uv.
+4. Enter the root URL of your Home Assistant (for example, `http://homeassistant.local:8123`) and paste the token into the hidden prompt. Input stays local to this launch. Use HTTPS with a trusted certificate when possible. Plain HTTP exposes credentials and audio to anyone who can intercept that traffic. Only use it on a trusted LAN.
+5. Wait for **Connected**. Tap the face or press **Space** and allow microphone access when macOS asks. Say “¿Qué hora es?” and pause. If granting permission takes a while, start another turn.
+
+The window shares settings with the offline simulator. Tap again or press **Space** on the face to cancel. Muting from settings also stops the current turn. Cancelling playback cannot undo a command that Home Assistant already executed. The number keys are disabled in live mode. The first tap while asleep only wakes Mimo.
+
+The default input opens after Assist starts a turn and closes at the end of speech, on cancellation, on disconnect or after 20 seconds. Mimo sends microphone audio to the configured Home Assistant, whose providers may use cloud services. The desktop client keeps audio in memory and does not log transcripts or persist recordings. Playback follows the volume slider. Mimo waits for the complete TTS response before playback and animates the mouth from its samples. The speaker can remain silent for actions with no spoken response.
+
+### Optional local settings
+
+To avoid entering the URL on every launch, copy the example from the project root.
+
+```sh
+cp -n voice.example.toml voice.local.toml
+chmod 600 voice.local.toml
+```
+
+Edit `voice.local.toml` locally. Set `url` and optionally set `pipeline` to an Assist pipeline ID. Omit `pipeline` to use the preferred assistant. Omit `token` to keep the hidden prompt. An explicit token is stored as plain text in this ignored file. Keep it out of commits, screenshots and ESPHome's `secrets.yaml`. Revoke it in your Home Assistant profile when finished.
+
+### Troubleshooting
+
+- **Disconnected** — use the final base URL, without a dashboard path or login redirect. Ensure the Mac can reach the server and that any reverse proxy forwards WebSockets. The client reconnects automatically after network loss without replaying a request.
+- **Authentication failed** — check the token, then restart. The client exits on rejected credentials.
+- **No sound or speech** — check **System Settings → Privacy & Security → Microphone** for your terminal, the default macOS input and output, Mimo's mute and volume controls and the Assist debug trace. Common TTS formats include WAV and MP3. Audio must be available from the same Home Assistant origin through its TTS proxy and fit in 16 MiB.
+- **Voice timeout** — speak after the first tap, check microphone permission and inspect the selected pipeline. A turn has a 20-second capture limit and a 60-second Assist processing limit.
+
+The desktop client makes a direct [Assist pipeline](https://developers.home-assistant.io/docs/voice/pipelines/) request. It does not register an ESPHome device or supply a room. Name the target explicitly when testing home control.

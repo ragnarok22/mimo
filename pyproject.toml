@@ -5,6 +5,7 @@ requires-python = ">=3.12,<3.13"
 dependencies = ["esphome==2026.11.3"]
 
 [dependency-groups]
+voice = ["aiohttp>=3.12,<4", "miniaudio>=1.73,<2", "yarl>=1.17,<2"]
 dev = ["clang-format>=20,<22"]
 
 # Upstream cryptography requirements conflict on Intel macOS.

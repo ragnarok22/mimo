@@ -35,7 +35,67 @@ inline void mouse(Uint32 type, int x, int y) {
   check(SDL_PushEvent(&event) == 1, "queue mouse input");
 }
 
+// dev-voice smoke uses the real SDL front end and a local, synthetic Assist server.
+inline void run_voice(esphome::sdl::Sdl* display) {
+  lv_timer_create(
+      [](lv_timer_t* timer) {
+        static int step = 0;
+        static const auto start = lv_tick_get();
+        check(lv_tick_get() - start < 14000, "live Assist turn timed out");
+        auto* panel = static_cast<esphome::sdl::Sdl*>(lv_timer_get_user_data(timer));
+        check(app.state() != State::Error, "live voice error");
+        switch (step) {
+        case 0:
+          if (app.state() == State::Idle) {
+            panel->process_key(SDLK_9, true);
+            check(app.state() == State::Idle, "preview disabled during live use");
+            mouse(SDL_MOUSEBUTTONDOWN, 233, 233);
+            ++step;
+          }
+          break;
+        case 1:
+          mouse(SDL_MOUSEBUTTONUP, 233, 233);
+          ++step;
+          break;
+        case 2:
+          if (app.state() == State::Listening)
+            ++step;
+          break;
+        case 3:
+          if (app.state() == State::Thinking)
+            ++step;
+          break;
+        case 4:
+          if (app.state() == State::Speaking)
+            ++step;
+          break;
+        case 5:
+          if (app.state() == State::Idle) {
+            panel->process_key(SDLK_SPACE, true);
+            ++step;
+          }
+          break;
+        case 6:
+          if (app.state() == State::Speaking) {
+            panel->process_key(SDLK_SPACE, true);
+            check(app.state() == State::Idle, "cancel live speech");
+            ++step;
+          }
+          break;
+        default:
+          check(app.state() == State::Idle, "ignore stale playback");
+          if (++step > 16)
+            std::exit(0);
+        }
+      },
+      30, display);
+}
+
 inline void run(esphome::sdl::Sdl* display) {
+  if (std::getenv("MIMO_VOICE_FD")) {
+    run_voice(display);
+    return;
+  }
   if (std::getenv("MIMO_VERIFY_SETTINGS")) {
     const auto& settings = app.settings();
     check(settings.volume > 80 && settings.brightness < 60 && settings.motion < 50 &&

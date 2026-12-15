@@ -1,0 +1,4 @@
+# Optional. Copy to voice.local.toml and chmod 600. Leave token out to prompt on each launch.
+url = "http://homeassistant.local:8123"
+# token = "YOUR_LONG_LIVED_ACCESS_TOKEN"
+# pipeline = "YOUR_ASSIST_PIPELINE_ID"  # Defaults to the preferred assistant.
