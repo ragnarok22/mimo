@@ -12,7 +12,7 @@ function buildPages(destination) {
   // Only these static assets may accompany the public installer.
   mkdirSync(destination, {recursive: true});
   for (const name of ['app.mjs', 'language.mjs', 'locales.mjs', 'flash.mjs', 'gaze.mjs',
-                       'style.css', 'favicon.svg', 'mimo-social.png']) {
+                       'style.css', 'face.css', 'favicon.svg', 'mimo-social.png']) {
     copyFileSync(new URL(name, source), join(destination, name));
   }
   const urls = [];

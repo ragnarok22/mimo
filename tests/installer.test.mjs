@@ -57,14 +57,25 @@ test("the USB check never writes, even on the intended board", async () => {
 });
 
 test("merged image starts at zero with readback and reports progress", async () => {
-  let percent;
+  const steps = [];
   await flash({async writeFlash(options) {
     assert.deepEqual(options.fileArray, [{data, address: 0}]);
     assert.equal(options.eraseAll, true);
     assert.equal(options.flashSize, "keep");
     assert.equal(options.calculateMD5Hash(data), meta.md5);
+    options.reportProgress(0, 0, 20);
     options.reportProgress(0, 11, 20);
-  }}, {data, meta}, n => percent = n);
-  assert.equal(percent, 55);
-  await assert.rejects(flash({writeFlash() { throw new Error("verify"); }}, {data, meta}), /verify/);
+    options.reportProgress(0, 20, 20);
+  }}, {data, meta}, (n, phase) => steps.push([n, phase]));
+  assert.deepEqual(steps, [[0, "erasing"], [0, "writing"], [55, "writing"], [100, "verifying"]]);
+});
+
+test("a failed readback at 100% never reports success", async () => {
+  const phases = [];
+  const loader = {async writeFlash(options) {
+    options.reportProgress(0, 20, 20);
+    throw new Error("verify");
+  }};
+  await assert.rejects(flash(loader, {data, meta}, (_, phase) => phases.push(phase)), /verify/);
+  assert.deepEqual(phases, ["erasing", "verifying"]);
 });

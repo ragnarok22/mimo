@@ -34,6 +34,7 @@
   <script type="application/ld+json">{{schema}}</script>
   <link rel="icon" href="{{root}}favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="{{root}}style.css">
+  <link rel="stylesheet" href="{{root}}face.css">
   <script type="module" src="{{root}}app.mjs"></script>
 </head>
 <body>
@@ -70,7 +71,23 @@
     </section>
     <div class="art" aria-hidden="true">
       <div class="cable"></div>
-      <div class="case"><div class="screen"><div class="expression"><i></i><i></i><b></b></div></div></div>
+      <div class="case">
+        <div class="screen">
+          <svg class="ring" viewBox="0 0 100 100" fill="none" stroke-width="1.4">
+            <circle cx="50" cy="50" r="45" stroke="#5cebe936"/>
+            <circle id="meter" cx="50" cy="50" r="45" pathLength="100" stroke="currentColor"
+                    stroke-dasharray="100" stroke-dashoffset="100" stroke-linecap="round"/>
+          </svg>
+          <div class="expression">
+            <i></i><i></i>
+            <svg class="mouth" viewBox="0 0 100 64">
+              <path d="M23 15 C28 50 72 50 77 15 C72 50 28 50 23 15 Z"/>
+            </svg>
+            <span class="dots"><span></span></span>
+            <span class="sparkles"></span>
+          </div>
+        </div>
+      </div>
     </div>
   </main>
   <section class="help">

@@ -28,11 +28,15 @@ export async function checkBoard(loader) {
 }
 
 export async function flash(loader, image, progress) {
+  progress(0, 'erasing');
   await loader.writeFlash({
     fileArray: [{data: image.data, address: 0}],
     flashSize: 'keep', flashFreq: 'keep', flashMode: 'keep',
     compress: true, eraseAll: true,
-    reportProgress: (_, done, total) => progress(Math.floor(done * 100 / total)),
+    // esptool starts reporting after erase. A full transfer still needs readback.
+    reportProgress: (_, done, total) => {
+      progress(Math.floor(done * 100 / total), done === total ? 'verifying' : 'writing');
+    },
     // The downloaded bytes were checked with SHA-256. esptool compares the
     // bootloader's MD5 readback with this precomputed digest before returning.
     calculateMD5Hash: () => image.meta.md5,
