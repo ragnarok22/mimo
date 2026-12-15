@@ -11,3 +11,5 @@ dev = ["clang-format>=20,<22"]
 # Upstream cryptography requirements conflict on Intel macOS.
 [tool.uv]
 environments = ["sys_platform == 'darwin' and platform_machine == 'arm64'", "sys_platform == 'linux'"]
+# Match esphome/esphome#24328 until stable ESPHome stops pinning vulnerable filelock 4.2.6.
+override-dependencies = ["filelock==4.5.1"]
