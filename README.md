@@ -38,6 +38,7 @@ The firmware targets the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with ESP-IDF 
 | `make setup` | Install development dependencies and initialize secrets |
 | `make dev` | Build and run the offline native simulator |
 | `make dev-voice` | Run the native simulator with a microphone and Home Assistant Assist |
+| `make voice-check` | List Assist pipelines and configured voice services without activating the microphone |
 | `make test-voice` | Check the live path with loopback Assist and virtual audio devices |
 | `make simulator` | Compile the simulator only |
 | `make build` | Build factory and OTA firmware |

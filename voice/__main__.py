@@ -2,6 +2,7 @@
 
 import asyncio
 import getpass
+import json
 import logging
 import os
 import socket
@@ -11,7 +12,7 @@ from pathlib import Path
 
 from yarl import URL
 
-from .assist import Assist, Config, VoiceError
+from .assist import Assist, Config, VoiceError, list_pipelines
 from .audio import Audio
 
 
@@ -37,6 +38,33 @@ def settings():
             "HTTP sends token and audio unencrypted. Only use a trusted LAN."
         )
     return config
+
+
+async def check(config):
+    preferred, pipelines = await list_pipelines(config)
+    selected = config.pipeline or preferred
+    selected_pipeline = None
+    for pipeline in pipelines:
+        pid = pipeline["id"]
+        markers = []
+        if pid == selected:
+            markers.append("selected")
+            selected_pipeline = pipeline
+        if pid == preferred:
+            markers.append("preferred")
+        label = f" [{', '.join(markers)}]" if markers else ""
+        # Escape terminal controls, including those in custom pipeline names.
+        print(f"{json.dumps(pipeline['name'], ensure_ascii=False)}{label}")
+        print(f"  pipeline = {json.dumps(pid)}")
+        for key, stage in (("stt_engine", "Speech-to-text"), ("tts_engine", "Text-to-speech")):
+            engine = pipeline.get(key)
+            print(f"  {stage}: {json.dumps(engine) if engine else 'None'}")
+    if selected_pipeline is None:
+        raise VoiceError("Selected assistant not found. Check the pipeline ID in voice.local.toml.")
+    if not selected_pipeline.get("stt_engine") or not selected_pipeline.get("tts_engine"):
+        print("Configure missing services in Home Assistant → Settings → Voice assistants.")
+        print("Audio-native agents may handle both stages directly.")
+    print("Configuration only. No audio was sent.")
 
 
 async def launch(program, config, audio):
@@ -81,6 +109,8 @@ async def launch(program, config, audio):
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     try:
+        if sys.argv[1] == "--check":
+            sys.exit(asyncio.run(check(settings())))
         sys.exit(asyncio.run(launch(sys.argv[1], settings(), Audio())))
     except VoiceError as exc:
         sys.exit(str(exc))
