@@ -5,7 +5,37 @@
 
 namespace mimo {
 
+enum class Phase { Press, Move, Release, Lost };
+
+struct Pointer {
+  Phase phase;
+  int x, y;
+  uint32_t now;
+};
+
 enum class Gesture { None, Tap, Left, Right };
+
+// Both input handlers describe the requested effect. Only App may execute it.
+enum class Action {
+  None,
+  Redraw,
+  Apply,
+  Talk,
+  Home,
+  Settings,
+  Info,
+  Style,
+  Metrics,
+  Language,
+  Mute,
+  Timeout,
+  Wake,
+  DeviceButton,
+  Dial,
+  SetupChanged,
+  Restart,
+  Erase
+};
 
 class Touch {
 public:
@@ -26,6 +56,8 @@ public:
     if (std::abs(x - start_x) > 14 || std::abs(y - start_y) > 14)
       moved_ = true;
   }
+
+  bool moved() const { return moved_; }
 
   Gesture release(int x, int y, uint32_t now) {
     if (!down)

@@ -7,6 +7,14 @@ module = runpy.run_path("scripts/package-installer.py")
 
 
 class FirmwareTests(unittest.TestCase):
+    def test_factory_embeds_the_self_contained_preview(self):
+        page = runpy.run_path("scripts/preview-setup.py")["PAGE"]
+        self.assertIn(b"<style>", page)
+        self.assertIn(b"<script>", page)
+        self.assertNotIn(b'<link rel="stylesheet"', page)
+        self.assertNotIn(b"<script src=", page)
+        self.assertEqual(module["FACTORY"].read_bytes().count(page), 1)
+
     def test_public_profile(self):
         verify = module["check_firmware"]
         data = module["FACTORY"].read_bytes()

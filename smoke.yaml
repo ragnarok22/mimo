@@ -4,6 +4,7 @@ packages:
 esphome:
   name: mimo-check
   includes:
+    - tests/smoke
     - tests/simulator-smoke.h
   on_boot:
     - priority: 180

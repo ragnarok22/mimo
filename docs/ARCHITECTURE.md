@@ -1,21 +1,19 @@
 # Architecture
 
-All display targets import `modules/display.yaml`. ESPHome creates the LVGL screen, display buffer and input device; `mimo::App` mounts a single drawing surface on its `stage` object. ESPHome copies the included headers into its generated C++ project. Edits belong in `components/mimo/`, never in `.esphome/`.
+All display targets import `modules/display.yaml`. ESPHome creates the LVGL screen, display buffer and input device. Edit the shared headers in `components/mimo/`. ESPHome copies them into the generated C++ project on each build.
 
-```text
-simulator.yaml                           device.yaml / factory.yaml
-SDL2 display + mouse                     CO5300 + CST9217 + BOOT
-simulator/desktop.h                      modules/voice.yaml
-simulator/simulated-voice.h              ESPHome voice_assistant
-            \                              /
-             commands and provider events
-                          |
-                App + Assistant + Touch
-                          |
-             Animation -> face / settings
-                          |
-                  LVGL 9 -> RGB565
-```
+## Where to make a change
+
+| Concern | Owner |
+| --- | --- |
+| Provider callbacks, voice commands and device side effects | `app.h` coordinates the models and preserves the entry points used by YAML and the simulator. |
+| Voice state and timeouts | `assistant.h` accepts events and returns commands. |
+| Tap, drag and swipe recognition | `gesture.h` tracks one contact. `controls.h` maps it to a slider edit or an action. The settings views share the track geometry. |
+| Page transitions | `navigation.h` owns the active page, outgoing detail and slide position. |
+| Display | `screen.h` owns the drawing surface, animation, partial redraws and view composition. Individual views draw through `paint.h`. |
+| First boot and reset | `onboarding.h` owns transitions, `setup-input.h` tracks confirmation gestures, and `setup-view.h` renders the QR and current step. |
+| Persistent settings | `user-preferences.h` owns record keys, validation, defaults and writes. |
+| Standby and diagnostics | `standby.h` and `metrics.h` own data. Their corresponding views render it. |
 
 The optional [Tailscale profile](TAILSCALE.md) extends `device.yaml` with a separate build name, network component and diagnostics. Its IP sensor supplies a temporary device label. Only an Assist client can change voice availability.
 
@@ -36,7 +34,7 @@ The optional [Tailscale profile](TAILSCALE.md) extends `device.yaml` with a sepa
 
 LVGL runs a 16 ms animation timer. Unchanged poses skip redraws; facial updates invalidate only the central region. Transitions slide pages over 265 ms. SDL presents each LVGL flush, so the simulator uses a full-size RGB565 buffer to send a transition frame in one pass while retaining partial redraws. The simulator clips the panel to a circle. The device uses a quarter-screen buffer, the display driver's wire order and its physical circular aperture.
 
-`settings-view.h` lays out controls within the usable chords of the circle. `settings.h` stores five bytes in ESPHome preferences. Settings apply during a drag but commit on release, avoiding a flash write per frame. Change the preference key in `app.h` when changing the stored layout, or provide a migration.
+`settings-view.h` lays out controls within the usable chords of the circle. Settings apply during a drag and commit on release or navigation. Unchanged records skip the write. The original volume, brightness, motion, mute and timeout values retain their five-byte record. Language, wake preference, appearance and standby dial each use separate keys. If the stored layout changes, provide a migration or assign a new key in `user-preferences.h`.
 
 ## Provider boundary
 
@@ -49,14 +47,22 @@ The simulator generates syllables and pauses. Hardware uses the direct ESPHome `
 `make dev-voice` launches the same simulator executable through `voice/__main__.py`. A private inherited socket pair connects the two processes. Without that descriptor the simulator runs its offline provider. Neither mode changes the firmware.
 
 - `simulator/assist-bridge.h` polls on the LVGL thread. Each three-byte frame contains an operation, turn number and value. Start, watch, stop and volume travel to the helper. A listening event promotes the existing watch to a conversation. The device driver queues a manual start until the previous microphone stream stops. Connection, thinking, playback level, completion and error travel back. The turn number rejects old events after cancellation.
-- `voice/assist.py` authenticates with the Home Assistant WebSocket, assigns increasing request IDs, and streams mono 16 kHz signed PCM prefixed by the run's binary handler. Only events belonging to the current run reach its queue. Cancellation closes the audio device and unsubscribes. TTS URLs are restricted to the same origin, with redirects disabled.
+- `voice/transport.py` validates configuration, authenticates the WebSocket, lists pipelines and downloads TTS audio. URLs are restricted to the same origin, with redirects disabled.
+- `voice/assist.py` coordinates reconnects, desktop commands, the active turn and playback. It assigns increasing request IDs and reserves the following ID for unsubscription.
+- `voice/pipeline.py` owns a single run's bounded queue, wake and capture deadlines, PCM framing and ordered Assist events. Each PCM chunk is mono 16 kHz signed audio prefixed by the run's binary handler. Cancellation closes the audio device and retires the active run.
 - `voice/audio.py` owns the default audio devices. Audio callbacks hand PCM or RMS levels to the asyncio loop. Actual playback drives the speaking state until the output buffer drains. Neither a WebSocket run-end nor a synthetic timer determines the end of speech.
-
 
 ## First boot
 
 `device.yaml` and `factory.yaml` include the same `modules/hardware.yaml`. Only the factory profile replaces ESPHome's default captive portal with `factory/components/captive_portal`. ESPHome owns the radio, access point lifetime, settings storage and native API key. The component serves the embedded HTML, lists scan results and defers connection requests to the main loop. The on-connect callback verifies the selected SSID before persisting credentials.
 
-`onboarding.h` models first boot independently of LVGL. `setup-view.h` renders the current step. `app.h` handles the QR widget, touch input and gating voice activation until the user finishes setup. The screen and phone page introduce the device as Mimo. `setup-wifi.h` builds a temporary SSID and passphrase from separate random bytes at boot. The radio, QR and manual setup screen share those values. Discovery and the pairing instructions use ESPHome’s stable friendly name.
+During setup, `App` routes input exclusively to `SetupInput` and blocks voice activation. Losing contact or moving beyond the tap tolerance cancels reset confirmation. The screen and phone page introduce the device as Mimo. `setup-wifi.h` builds a temporary SSID and passphrase from separate random bytes at boot. The radio, QR and manual setup screen share those values. Discovery and the pairing instructions use ESPHome’s stable friendly name.
 
-`scripts/preview-setup.py` serves the exact same page on loopback with sample data. A private socket pair sends single-character events to `simulator/setup-preview.h`. This path cannot configure Wi-Fi or talk to Home Assistant.
+`factory/components/captive_portal/page.py` inlines `style.css` and `setup.js` into `index.html` during code generation. The phone receives a single offline response. `scripts/preview-setup.py` uses the same builder on loopback with sample data. A private socket pair sends single-character events to `simulator/setup-preview.h`. This path cannot configure Wi-Fi or talk to Home Assistant.
+
+## Regression checks
+
+- `make test` builds each `tests/*-test.cpp` independently. Exercise pure transitions, time wraparound and input boundaries here.
+- `make smoke` runs the SDL scenarios in `tests/smoke/`. Use real input for control paths and wait for observable states. The runner checks restored preferences in a fresh process and exercises setup in both languages.
+- `make test-voice` uses `tests/voice_fixture.py` for loopback HTTP, WebSocket and virtual audio. The suites cover push-to-talk, wake detection and configuration.
+- After `make build-factory`, run `uv run --locked python -m unittest discover -s tests -p 'test_installer.py'` to verify the public image and compare the embedded page with the preview.
