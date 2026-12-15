@@ -15,12 +15,12 @@ esphome:
 
 # LVGL's built-in Montserrat covers ASCII. Compile only the missing Spanish glyphs.
 font:
-  - &latin
-    file: assets/fonts/montserrat-latin-500.woff
+  - <<: &latin
+      file: assets/fonts/montserrat-latin-500.woff
+      bpp: 4
+      glyphs: "áéíóúüñÁÉÍÓÚÜÑ¿¡"
     id: latin_small
     size: 16
-    bpp: 4
-    glyphs: "áéíóúüñÁÉÍÓÚÜÑ¿¡"
   - <<: *latin
     id: latin_body
     size: 20
