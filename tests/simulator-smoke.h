@@ -139,11 +139,23 @@ inline void run_voice(esphome::sdl::Sdl* display) {
 inline void run_setup(esphome::sdl::Sdl* display) {
   lv_timer_create(
       [](lv_timer_t* timer) {
-        static int step = 0;
+        static const bool spanish = std::getenv("MIMO_TEST_ES") != nullptr;
+        static int step = spanish ? -3 : 0;
         auto* panel = static_cast<esphome::sdl::Sdl*>(lv_timer_get_user_data(timer));
-        auto capture = [panel](const char* name) { check(panel->take_snapshot(name), name); };
+        auto capture = [panel](const char* name) {
+          const auto key = std::string(name) + (spanish ? "-es" : "");
+          check(panel->take_snapshot(key.c_str()), name);
+        };
         switch (step++) {
+        case -3:
+          mouse(SDL_MOUSEBUTTONDOWN, 300, 408);
+          break;
+        case -2:
+          mouse(SDL_MOUSEBUTTONUP, 300, 408);
+          break;
         case 0:
+          check(app.language() == (spanish ? Language::Spanish : Language::English),
+                "setup language");
           check(app.setup_step() == Step::Scan, "show Wi-Fi QR");
           capture("setup-qr");
           panel->process_key(SDLK_SPACE, true);
@@ -271,6 +283,7 @@ inline void run(esphome::sdl::Sdl* display) {
   }
   if (std::getenv("MIMO_VERIFY_SETTINGS")) {
     const auto& settings = app.settings();
+    check(app.language() == Language::Spanish, "restore display language");
     check(settings.volume > 80 && settings.brightness < 60 && settings.motion < 50 &&
               settings.timeout == 3 && settings.muted && app.state() == State::Muted,
           "restore settings and boot muted");
@@ -405,6 +418,14 @@ inline void run(esphome::sdl::Sdl* display) {
           break;
         case 112:
           check(app.state() == State::Muted, "microphone toggle");
+          mouse(SDL_MOUSEBUTTONDOWN, 347, 65);
+          break;
+        case 113:
+          mouse(SDL_MOUSEBUTTONUP, 347, 65);
+          break;
+        case 115:
+          check(app.language() == Language::Spanish, "change display language");
+          capture("settings-es");
           ESP_LOGI("smoke", "Simulator checks passed");
           std::exit(0);
         }

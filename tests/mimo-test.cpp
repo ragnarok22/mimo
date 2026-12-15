@@ -226,6 +226,15 @@ static void onboarding() {
 int main() {
   wake_word();
   microphone_handoff();
+  Locale t;
+  Settings s;
+  s.timeout = 4;
+  assert(std::strcmp(s.time_label(t), "Never") == 0);
+  t.toggle();
+  assert(std::strcmp(s.time_label(t), "Nunca") == 0);
+  assert(std::strcmp(t.connection(false), "Sin conexión") == 0);
+  t.toggle();
+  assert(t.language == Language::English);
   setup_credentials();
   onboarding();
   interaction();

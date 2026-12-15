@@ -62,10 +62,11 @@ smoke: export SDL_VIDEODRIVER := dummy
 smoke: export ESPHOME_PREFDIR := $(CURDIR)/.build/smoke
 smoke: export ESPHOME_SNAPSHOT_DIR := $(CURDIR)/.build/smoke
 smoke: ## Check simulator input, rendering and settings persistence
-	rm -rf .build/smoke .build/setup
+	rm -rf .build/smoke .build/setup .build/setup-es
 	$(ESPHOME) run smoke.yaml
 	MIMO_VERIFY_SETTINGS=1 .esphome/build/mimo-check/.pioenvs/mimo-check/program
 	MIMO_SETUP=1 ESPHOME_PREFDIR="$(CURDIR)/.build/setup" .esphome/build/mimo-check/.pioenvs/mimo-check/program
+	MIMO_SETUP=1 MIMO_TEST_ES=1 ESPHOME_PREFDIR="$(CURDIR)/.build/setup-es" .esphome/build/mimo-check/.pioenvs/mimo-check/program
 
 lint: ## Check formatting, C++ syntax and ESPHome configurations
 	$(FORMAT) --dry-run --Werror $(SOURCES)

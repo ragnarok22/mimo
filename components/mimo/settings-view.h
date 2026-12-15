@@ -34,7 +34,7 @@ struct SettingsView {
 
   static void draw(const Paint& p, Page page, const Settings& settings, bool online,
                    const char* device, const char* provider, int dragging, bool can_reset,
-                   bool wake_available, bool wake_enabled) {
+                   bool wake_available, bool wake_enabled, Locale t) {
     const auto white = lv_color_hex(0xf1faff);
     const auto cyan = lv_color_hex(0x63f1eb);
     const auto muted = lv_color_hex(0x95b2c1);
@@ -45,25 +45,31 @@ struct SettingsView {
 
     p.line(130, 56, 121, 65, 4, cyan);
     p.line(121, 65, 130, 74, 4, cyan);
-    p.text(138, 65, 190, page == Page::Info ? "Device" : "Settings", white, title);
+    p.text(138, 65, 190, page == Page::Info ? t("Device", "Dispositivo") : t("Settings", "Ajustes"),
+           white, title);
     if (page == Page::Info) {
       p.text(60, 117, 346, "Mimo", cyan, title);
-      p.text(48, 150, 370, device, white, small);
-      p.text(48, 178, 370, provider, white);
-      p.text(60, 206, 346, online ? "Connected" : "Disconnected", status, small);
+      p.text(48, 150, 370, device ? device : t("Desktop simulator", "Simulador"), white, small);
+      p.text(48, 178, 370, provider ? provider : t("Simulated voice", "Voz simulada"), white);
+      p.text(60, 206, 346, t.connection(online), status, small);
       if (wake_available) {
         p.pill(233, 253, 302, 50, surface);
-        p.text(82, 253, 302, wake_enabled ? "Wake word on" : "Wake word off",
+        p.text(82, 253, 302,
+               wake_enabled ? t("Wake word on", "Activación por voz (sí)")
+                            : t("Wake word off", "Activación por voz (no)"),
                wake_enabled ? cyan : white);
-        p.text(46, 301, 374, "Sends mic audio to HA", muted, small);
+        p.text(46, 301, 374, t("Sends mic audio to HA", "Envía audio a Home Assistant"), muted,
+               small);
       }
       p.pill(233, 366, 172, 56, surface);
-      p.text(147, 366, 172, can_reset ? "Reset" : "Back",
+      p.text(147, 366, 172, can_reset ? t("Reset", "Restablecer") : t("Back", "Volver"),
              can_reset ? lv_color_hex(0xffaa83) : cyan);
       return;
     }
 
-    const char* labels[] = {"Volume", "Brightness", "Animation"};
+    p.language_button(347, 65, t);
+    const char* labels[] = {t("Volume", "Volumen"), t("Brightness", "Brillo"),
+                            t("Animation", "Animación")};
     const int values[] = {settings.volume, settings.brightness, settings.motion};
     for (int i = 0; i < 3; ++i) {
       const int y = track(i);
@@ -87,13 +93,14 @@ struct SettingsView {
     p.line(111, 348, 111, 352, 3, mic_color);
     if (settings.muted)
       p.line(100, 349, 122, 328, 3, mic_color);
-    p.text(124, 340, 94, settings.muted ? "Muted" : "Mic on", mic_color);
+    p.text(124, 340, 94, settings.muted ? t("Muted", "Silencio") : t("Mic on", "Activo"),
+           mic_color);
     p.pill(268, 340, 23, 23, cyan);
     p.pill(274, 335, 22, 22, surface);
-    p.text(280, 340, 96, Settings::times[settings.timeout], white);
+    p.text(280, 340, 96, settings.time_label(t), white);
 
     p.pill(152, 400, 9, 9, status);
-    p.text(158, 400, 150, online ? "Connected" : "Disconnected", muted, small);
+    p.text(158, 400, 150, t.connection(online), muted, small);
     p.line(312, 394, 318, 400, 3, muted);
     p.line(318, 400, 312, 406, 3, muted);
   }

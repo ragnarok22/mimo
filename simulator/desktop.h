@@ -58,7 +58,7 @@ inline void simulate(lv_timer_t*) {
 }
 
 inline void start_simulator(esphome::sdl::Sdl* panel, lv_obj_t* stage, lv_obj_t* qr) {
-  app.device = "Desktop simulator";
+  app.device = nullptr;
   lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x202c36), 0);
   lv_obj_set_style_radius(stage, LV_RADIUS_CIRCLE, 0);
   lv_obj_set_style_clip_corner(stage, true, 0);
@@ -83,7 +83,7 @@ inline void start_simulator(esphome::sdl::Sdl* panel, lv_obj_t* stage, lv_obj_t*
         "Live Assist | Space talk/stop | W wake word | Tab settings | Esc face | F12 snapshot");
   } else {
     ESP_LOGI("mimo", "1-9 expressions | Space talk/stop | Tab settings | Esc face | F12 snapshot");
-    app.provider = "Simulated voice";
+    app.provider = nullptr;
     if (std::getenv("MIMO_SETUP"))
       preview::attach(panel, qr);
     else

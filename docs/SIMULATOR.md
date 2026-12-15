@@ -27,6 +27,8 @@ The number row cancels the timed turn and previews the chosen state. Booting and
 
 ## Settings
 
+- Tap **ES** to use Spanish or **EN** to return to English. The same control is available on the QR screen in `make dev-setup`. The display keeps this preference separately from audio, brightness and animation. Choose the language for spoken requests in Home Assistant.
+
 - Tap or drag the volume, brightness or animation tracks. Brightness has a 10% minimum. Animation scales idle and speech movement.
 - Tap the microphone button to toggle mute. Tap the moon to cycle through 30 seconds, 1 minute, 5 minutes, 15 minutes and never.
 - Tap the connection row to view device and provider details. With `make dev` the connection is simulated. With `make dev-voice` this indicator tracks the authenticated WebSocket. Use the back chevron to go up one level.

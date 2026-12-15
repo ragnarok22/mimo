@@ -24,6 +24,11 @@ public:
     if (!pref_.load(&settings_) || !settings_.valid())
       settings_ = Settings{};
     saved_ = settings_;
+    // Keep the original five-byte settings record valid across upgrades.
+    language_pref_ = esphome::global_preferences->make_preference<uint8_t>(0x4D494D03);
+    uint8_t language = 0;
+    if (language_pref_.load(&language) && language == static_cast<uint8_t>(Language::Spanish))
+      locale_.language = Language::Spanish;
     assistant_.begin(lv_tick_get(), settings_.muted);
     animation_.seed(esphome::random_uint32());
     apply();
@@ -128,6 +133,7 @@ public:
   bool is_speaking() const { return assistant_.state() == State::Speaking; }
   State state() const { return assistant_.state(); }
   Page page() const { return page_; }
+  Language language() const { return locale_.language; }
   const Settings& settings() const { return settings_; }
 
   void preview(State state) {
@@ -157,6 +163,14 @@ public:
   }
 
 private:
+  void toggle_language() {
+    locale_.toggle();
+    const auto value = static_cast<uint8_t>(locale_.language);
+    if (!language_pref_.save(&value) || !esphome::global_preferences->sync())
+      ESP_LOGW("mimo", "Could not save display language");
+    lv_obj_invalidate(surface_);
+  }
+
   void set_wake(bool enabled) {
     wake_enabled_ = enabled;
     if (!enabled)
@@ -199,7 +213,9 @@ private:
     switch (setup_.step) {
     case Step::Scan:
     case Step::Retry:
-      if (y >= 385)
+      if (y >= 385 && x >= 264 && x <= 340)
+        toggle_language();
+      else if (y >= 385 && x < 264)
         setup_.step = Step::Help;
       break;
     case Step::Help:
@@ -301,7 +317,7 @@ private:
 
   void draw(lv_layer_t* layer) const {
     if (setup_.active()) {
-      SetupView::draw(Paint(layer, 0), setup_, lv_tick_get());
+      SetupView::draw(Paint(layer, 0), setup_, lv_tick_get(), locale_);
       if (reset_hold_)
         Paint(layer, 0).pill(233, 318,
                              std::min<uint32_t>(210u, (lv_tick_get() - reset_since_) * 210 / 3000),
@@ -318,7 +334,7 @@ private:
       const int dx = static_cast<int>(page) * 466 - offset_;
       if (std::abs(dx) < 466)
         SettingsView::draw(Paint(layer, dx), page, settings_, assistant_.online(), device, provider,
-                           dragging_, on_reset != nullptr, wake_available_, wake_enabled_);
+                           dragging_, on_reset != nullptr, wake_available_, wake_enabled_, locale_);
     }
   }
 
@@ -415,6 +431,8 @@ private:
         confirm_reset();
       else if ((x < 165 && y < 99) || (y >= 330 && y <= 400 && x >= 140 && x <= 326))
         navigate(Page::Settings);
+    } else if (x >= 310 && x <= 384 && y >= 40 && y <= 90) {
+      toggle_language();
     } else if (x < 165 && y < 96) {
       navigate(Page::Face);
     } else if (y >= 308 && y <= 372 && x >= 80 && x <= 386) {
@@ -431,6 +449,8 @@ private:
     lv_obj_invalidate(surface_);
   }
 
+  Locale locale_;
+  esphome::ESPPreferenceObject language_pref_;
   Onboarding setup_;
   Step reset_from_ = Step::Off;
   lv_obj_t* setup_qr_ = nullptr;

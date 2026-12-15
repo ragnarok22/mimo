@@ -37,6 +37,12 @@ A pre-flashed unit greets you with **“Hi, I’m Mimo”**. Scan its QR to join
 
 See the [setup guide](docs/SETUP.md) for the phone page, pairing, reset and the separate USB image for sharing.
 
+## Display language
+
+Tap **ES** beside the QR code or in Settings for Spanish. Tap **EN** for English, the default. Mimo remembers this choice. The phone page follows your browser and the spoken language follows your Assist pipeline.
+
+![Spanish setup, settings and first question in the native simulator](assets/languages.png)
+
 ## Device
 
 The firmware targets the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with ESP-IDF and ESPHome's official Voice Assistant component. Follow the [hardware guide](docs/HARDWARE.md) before flashing. Only the personal profile needs `secrets.yaml`. Real voice requests require Home Assistant with an Assist pipeline.
