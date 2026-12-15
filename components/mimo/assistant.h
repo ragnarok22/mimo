@@ -15,7 +15,7 @@ enum class State {
   Disconnected,
   Error
 };
-enum class Command { None, Start, Stop };
+enum class Command { None, Start, Watch, Stop };
 
 class Assistant {
 public:
@@ -23,6 +23,36 @@ public:
   bool online() const { return online_; }
   bool active() const {
     return state_ == State::Listening || state_ == State::Thinking || state_ == State::Speaking;
+  }
+
+  bool watching() const { return watching_; }
+
+  // Waiting for HA leaves the face at rest, even when its display sleeps.
+  Command watch(bool enabled, uint32_t now) {
+    const bool eligible =
+        enabled && online_ && !muted_ && (state_ == State::Idle || state_ == State::Sleeping);
+    if (watching_ && !eligible)
+      return stop_watch(now);
+    if (!watching_ && eligible && now - watch_ended_ >= 400) {
+      watching_ = true;
+      return Command::Watch;
+    }
+    return Command::None;
+  }
+
+  Command stop_watch(uint32_t now) {
+    if (!watching_)
+      return Command::None;
+    watching_ = false;
+    watch_ended_ = now;
+    return Command::Stop;
+  }
+
+  void detected(uint32_t now) {
+    if (watching_ && online_ && !muted_) {
+      watching_ = false;
+      enter(State::Listening, now);
+    }
   }
 
   void begin(uint32_t now, bool muted) {
@@ -41,6 +71,11 @@ public:
 
   Command connect(bool online, uint32_t now) {
     online_ = online;
+    if (!online && watching_) {
+      if (state_ != State::Sleeping)
+        rest(now);
+      return stop_watch(now);
+    }
     if (state_ == State::Sleeping || state_ == State::Booting || (online && active()))
       return Command::None;
     return rest(now);
@@ -48,7 +83,8 @@ public:
 
   Command mute(bool muted, uint32_t now) {
     muted_ = muted;
-    return rest(now);
+    const auto command = rest(now);
+    return muted && watching_ ? stop_watch(now) : command;
   }
 
   Command tap(uint32_t now) {
@@ -56,6 +92,7 @@ public:
       return rest(now);
     if (state_ != State::Idle || muted_ || !online_)
       return Command::None;
+    watching_ = false; // A manual start replaces a pending wake-word run.
     enter(State::Listening, now);
     return Command::Start;
   }
@@ -90,6 +127,8 @@ private:
 
   Command rest(uint32_t now) {
     const auto command = active() ? Command::Stop : Command::None;
+    if (active())
+      watch_ended_ = now;
     enter(resting_state(), now);
     return command;
   }
@@ -103,6 +142,8 @@ private:
   uint32_t since_ = 0;
   bool online_ = false;
   bool muted_ = false;
+  bool watching_ = false;
+  uint32_t watch_ended_ = 0;
 };
 
 } // namespace mimo

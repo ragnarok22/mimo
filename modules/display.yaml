@@ -2,12 +2,30 @@ esphome:
   includes:
     - components/mimo
   build_flags:
+    - -DUSE_LVGL_FONT
     - -DLV_FONT_MONTSERRAT_28=1
     - -DLV_FONT_MONTSERRAT_16=1
   on_boot:
     - priority: 200
       then:
-        - lambda: mimo::app.begin(id(stage));
+        - lambda: |-
+            mimo::Paint::set_fallbacks(id(latin_small).get_lv_font(), id(latin_body).get_lv_font(), id(latin_title).get_lv_font());
+            mimo::app.begin(id(stage));
+
+# LVGL's built-in Montserrat covers ASCII. Compile only the missing Spanish glyphs.
+font:
+  - &latin
+    file: assets/fonts/montserrat-latin-500.woff
+    id: latin_small
+    size: 16
+    bpp: 4
+    glyphs: "áéíóúüñÁÉÍÓÚÜÑ¿¡"
+  - <<: *latin
+    id: latin_body
+    size: 20
+  - <<: *latin
+    id: latin_title
+    size: 28
 
 lvgl:
   displays: [panel]

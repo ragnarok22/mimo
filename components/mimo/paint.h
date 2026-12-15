@@ -1,5 +1,6 @@
 #pragma once
 
+#include "language.h"
 #include <cmath>
 #include <cstring>
 #include <lvgl.h>
@@ -10,6 +11,21 @@ namespace mimo {
 class Paint {
 public:
   Paint(lv_layer_t* layer, int offset) : layer_(layer), offset_(offset) {}
+
+  // Copy the descriptors, keeping LVGL's built-in fonts immutable.
+  static void set_fallbacks(const lv_font_t* small, const lv_font_t* body, const lv_font_t* title) {
+    small_ = lv_font_montserrat_16;
+    body_ = *LV_FONT_DEFAULT;
+    title_ = lv_font_montserrat_28;
+    small_.fallback = small;
+    body_.fallback = body;
+    title_.fallback = title;
+  }
+
+  void language_button(int x, int y, Locale t) const {
+    pill(x, y, 60, 38, lv_color_hex(0x132831));
+    text(x - 30, y, 60, t("ES", "EN"), lv_color_hex(0x63f1eb), &lv_font_montserrat_16);
+  }
 
   void pill(int x, int y, int w, int h, lv_color_t color, int opacity = 255, int glow = 0,
             const lv_color_t* bottom = nullptr) const {
@@ -70,7 +86,12 @@ public:
     lv_draw_label_dsc_t label;
     lv_draw_label_dsc_init(&label);
     label.color = color;
-    label.font = font;
+    if (font == &lv_font_montserrat_16)
+      label.font = &small_;
+    else if (font == &lv_font_montserrat_28)
+      label.font = &title_;
+    else
+      label.font = &body_;
     label.align = align;
     label.text = value;
     label.text_local = 1;
@@ -82,6 +103,7 @@ public:
   }
 
 private:
+  inline static lv_font_t small_{}, body_{}, title_{};
   lv_layer_t* layer_;
   int offset_;
 };

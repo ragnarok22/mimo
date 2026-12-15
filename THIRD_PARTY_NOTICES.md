@@ -16,8 +16,10 @@ Tools and frameworks are installed from upstream during setup and compilation. T
 | Project | Terms |
 | --- | --- |
 | [ESPHome 2026.11.3](https://github.com/esphome/esphome/tree/2026.11.3), copyright 2019 ESPHome | [GPLv3 for C/C++ runtime, MIT for Python and other files](https://github.com/esphome/esphome/blob/2026.11.3/LICENSE) |
+| [ESPHome Tailscale v0.5.38](https://github.com/Csontikka/esphome-tailscale/tree/aefca52d892d42d6f39018a3b3a05cec6e0824f6), optional personal profile | [MIT, Csontikka](https://github.com/Csontikka/esphome-tailscale/blob/aefca52d892d42d6f39018a3b3a05cec6e0824f6/LICENSE), [MicroLink MIT, Cameron Malone](https://github.com/Csontikka/esphome-tailscale/blob/aefca52d892d42d6f39018a3b3a05cec6e0824f6/microlink/LICENSE), [WireGuard lwIP terms, Daniel Hope](https://github.com/Csontikka/esphome-tailscale/blob/aefca52d892d42d6f39018a3b3a05cec6e0824f6/microlink/components/microlink/components/wireguard_lwip/LICENSE) |
 | [ESP-IDF 5.5.6](https://github.com/espressif/esp-idf/tree/v5.5.6) | [Apache-2.0 and component-specific terms](https://github.com/espressif/esp-idf/blob/v5.5.6/LICENSE) |
 | [LVGL 9.6.0](https://github.com/lvgl/lvgl/tree/v9.6.0), copyright 2025 LVGL Kft | [MIT](https://github.com/lvgl/lvgl/blob/v9.6.0/LICENCE.txt) |
+| [Montserrat Latin 500](https://www.npmjs.com/package/@fontsource/montserrat/v/5.3.1), copyright 2011 The Montserrat Project Authors, bundled as WOFF for Spanish glyphs | [SIL Open Font License 1.1](assets/fonts/OFL.txt) |
 | LVGL's built-in [Montserrat](https://github.com/JulietaUla/Montserrat/blob/master/OFL.txt) and [Font Awesome Free 5](https://github.com/FortAwesome/Font-Awesome/blob/5.x/LICENSE.txt) font data | SIL Open Font License 1.1 |
 | [aiohttp](https://github.com/aio-libs/aiohttp) (desktop voice) | Apache-2.0 AND MIT |
 | [yarl](https://github.com/aio-libs/yarl) (desktop voice) | Apache-2.0 |

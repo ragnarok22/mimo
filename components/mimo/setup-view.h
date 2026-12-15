@@ -6,7 +6,7 @@
 namespace mimo {
 
 struct SetupView {
-  static void draw(const Paint& p, const Onboarding& setup, uint32_t now) {
+  static void draw(const Paint& p, const Onboarding& setup, uint32_t now, Locale t) {
     const auto ink = lv_color_hex(0xf1faff), dim = lv_color_hex(0xa9c4cc);
     const auto aqua = lv_color_hex(0x6bf4e6), coral = lv_color_hex(0xffaa8b);
     const auto base = lv_color_hex(0x1cdbfa), dark = lv_color_hex(0x07171e);
@@ -26,44 +26,49 @@ struct SetupView {
       p.text(122, 363, 222, text, dark);
     };
     if (scan) {
-      p.text(65, 87, 336, step == Step::Retry ? "Try Wi-Fi again" : "Hi, I'm Mimo",
+      p.text(65, 87, 336,
+             step == Step::Retry ? t("Try Wi-Fi again", "Vuelve a intentar")
+                                 : t("Hi, I'm Mimo", "Hola, soy Mimo"),
              step == Step::Retry ? coral : ink, title);
-      p.text(56, 376, 354, "Scan to set up Wi-Fi", ink);
-      p.text(113, 414, 240, "Need help?", aqua, small);
+      p.text(56, 376, 354, t("Scan to set up Wi-Fi", "Escanea para configurar"), ink);
+      p.text(118, 408, 144, t("Need help?", "¿Ayuda?"), aqua, small);
+      p.language_button(300, 408, t);
     } else if (step == Step::Help) {
-      heading("Join my network");
+      heading(t("Join my network", "Conéctate a mi red"));
       p.text(27, 202, 412, setup.wifi.network, aqua, title);
       p.text(21, 244, 424, setup.wifi.passphrase.c_str(), ink);
-      line(287, "Open http://192.168.4.1");
-      button("Back to QR");
+      line(287, t("Open http://192.168.4.1", "Abre http://192.168.4.1"));
+      button(t("Back to QR", "Volver al QR"));
     } else if (step == Step::Link) {
-      heading("Wi-Fi connected");
-      line(183, "Home Assistant > Settings");
-      line(213, "Devices & services");
-      line(243, "Add ESPHome");
+      heading(t("Wi-Fi connected", "Wi-Fi conectado"));
+      line(183, t("Home Assistant > Settings", "Home Assistant > Ajustes"));
+      line(213, t("Devices & services", "Dispositivos y servicios"));
+      line(243, t("Add ESPHome", "Añade ESPHome"));
       p.text(30, 283, 406, setup.wifi.device.c_str(), aqua, title);
       p.text(30, 318, 406, setup.address, dim, small);
-      p.text(80, 375, 306, "Start over", coral);
+      p.text(80, 375, 306, t("Start over", "Empezar de nuevo"), coral);
     } else if (step == Step::Ready) {
-      heading("We're connected!");
-      line(209, "Tap my face and ask");
-      p.text(20, 256, 426, "What time is it?", aqua, title);
-      button("Let's go");
+      heading(t("We're connected!", "¡Ya estamos!"));
+      line(209, t("Tap my face and ask", "Toca mi cara y pregunta"));
+      p.text(20, 256, 426, t("What time is it?", "¿Qué hora es?"), aqua, title);
+      button(t("Let's go", "Empezar"));
     } else if (step == Step::Expired) {
-      heading("Setup paused");
-      line(210, "Restart Mimo to open");
-      line(244, "a new setup window.");
-      button("Restart");
+      heading(t("Setup paused", "Ajustes en pausa"));
+      line(210, t("Restart Mimo to open", "Reinicia Mimo para"));
+      line(244, t("a new setup window.", "volver a configurar."));
+      button(t("Restart", "Reiniciar"));
     } else if (step == Step::Reset) {
-      heading("Reset Mimo?");
-      line(190, "Erase Wi-Fi, pairing and");
-      line(221, "all device settings.");
+      heading(t("Reset Mimo?", "¿Restablecer Mimo?"));
+      line(190, t("Erase Wi-Fi, pairing and", "Se borrarán el Wi-Fi,"));
+      line(221, t("all device settings.", "el vínculo y los ajustes."));
       p.pill(233, 293, 258, 58, lv_color_hex(0x341c22));
-      p.text(104, 293, 258, "Hold 3s to erase", coral);
-      button("Cancel");
+      p.text(104, 293, 258, t("Hold 3s to erase", "Pulsa 3 s para borrar"), coral);
+      button(t("Cancel", "Cancelar"));
     } else {
-      heading(step == Step::Joining ? "Joining Wi-Fi" : "Connecting");
-      line(223, step == Step::Joining ? "Checking your network" : "Just a moment");
+      heading(step == Step::Joining ? t("Joining Wi-Fi", "Conectando al Wi-Fi")
+                                    : t("Connecting", "Conectando"));
+      line(223, step == Step::Joining ? t("Checking your network", "Comprobando tu red")
+                                      : t("Just a moment", "Un momento"));
       for (int i = 0; i < 3; ++i)
         p.pill(201 + i * 32, 299, 12, 12, aqua, int(now / 360 % 3) == i ? 255 : 80);
     }

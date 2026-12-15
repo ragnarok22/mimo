@@ -5,7 +5,7 @@ SOURCES := $(wildcard factory/components/captive_portal/*.cpp factory/components
 PORT ?= $(firstword $(wildcard /dev/cu.usbmodem* /dev/ttyACM*))
 HOST ?= mimo.local
 
-.PHONY: setup dev dev-setup dev-voice voice-check test-voice simulator build build-factory flash-factory flash ota logs test smoke lint format clean help
+.PHONY: setup dev dev-setup dev-voice voice-check test-voice simulator build build-factory build-tailscale flash-factory flash flash-tailscale ota ota-tailscale logs test smoke lint format clean help
 
 setup: ## Install development dependencies and initialize local secrets
 	@command -v uv >/dev/null || brew install uv
@@ -26,6 +26,7 @@ voice-check: ## List Assist pipelines and voice services without using the micro
 	uv run --locked --group voice python -m voice --check
 
 test-voice: ## Test Assist with a local server and virtual audio devices
+	@mkdir -p .build
 	$(ESPHOME) compile smoke.yaml
 	uv run --locked --group voice python -m unittest discover -s tests -p 'test_voice*.py' -v
 
@@ -37,6 +38,17 @@ build: ## Build personal firmware with local credentials and OTA
 
 build-factory: ## Build the universal QR setup image without local secrets
 	$(ESPHOME) compile factory.yaml
+
+build-tailscale: ## Build the optional personal Tailscale profile
+	$(ESPHOME) compile tailscale.yaml
+
+flash-tailscale: build-tailscale ## Install the Tailscale profile over USB (PORT=...)
+	@test -n "$(PORT)" || (echo "Connect USB or set PORT=/dev/cu.usbmodem…"; exit 1)
+	$(ESPHOME) upload tailscale.yaml --device "$(PORT)"
+
+ota-tailscale: HOST = mimo-vpn.local
+ota-tailscale: build-tailscale ## Update the Tailscale profile over Wi-Fi (HOST=...)
+	$(ESPHOME) upload tailscale.yaml --device "$(HOST)"
 
 flash-factory: build-factory ## Flash the QR setup image over USB (PORT=...)
 	@test -n "$(PORT)" || (echo "Connect USB or set PORT=/dev/cu.usbmodem…"; exit 1)
@@ -61,10 +73,11 @@ smoke: export SDL_VIDEODRIVER := dummy
 smoke: export ESPHOME_PREFDIR := $(CURDIR)/.build/smoke
 smoke: export ESPHOME_SNAPSHOT_DIR := $(CURDIR)/.build/smoke
 smoke: ## Check simulator input, rendering and settings persistence
-	rm -rf .build/smoke .build/setup
+	rm -rf .build/smoke .build/setup .build/setup-es
 	$(ESPHOME) run smoke.yaml
 	MIMO_VERIFY_SETTINGS=1 .esphome/build/mimo-check/.pioenvs/mimo-check/program
 	MIMO_SETUP=1 ESPHOME_PREFDIR="$(CURDIR)/.build/setup" .esphome/build/mimo-check/.pioenvs/mimo-check/program
+	MIMO_SETUP=1 MIMO_TEST_ES=1 ESPHOME_PREFDIR="$(CURDIR)/.build/setup-es" .esphome/build/mimo-check/.pioenvs/mimo-check/program
 
 lint: ## Check formatting, C++ syntax and ESPHome configurations
 	$(FORMAT) --dry-run --Werror $(SOURCES)

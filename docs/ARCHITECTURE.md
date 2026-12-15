@@ -1,6 +1,6 @@
 # Architecture
 
-All three entry points import `modules/display.yaml`. ESPHome creates the LVGL screen, display buffer and input device; `mimo::App` mounts a single drawing surface on its `stage` object. ESPHome copies the included headers into its generated C++ project. Edits belong in `components/mimo/`, never in `.esphome/`.
+All display targets import `modules/display.yaml`. ESPHome creates the LVGL screen, display buffer and input device; `mimo::App` mounts a single drawing surface on its `stage` object. ESPHome copies the included headers into its generated C++ project. Edits belong in `components/mimo/`, never in `.esphome/`.
 
 ```text
 simulator.yaml                           device.yaml / factory.yaml
@@ -16,6 +16,8 @@ simulator/simulated-voice.h              ESPHome voice_assistant
                           |
                   LVGL 9 -> RGB565
 ```
+
+The optional [Tailscale profile](TAILSCALE.md) extends `device.yaml` with a separate build name, network component and diagnostics. Its IP sensor supplies a temporary device label. Only an Assist client can change voice availability.
 
 ## State and input
 
@@ -38,7 +40,7 @@ LVGL runs a 16 ms animation timer. Unchanged poses skip redraws; facial updates 
 
 ## Provider boundary
 
-`App::on_command` routes `Start` and `Stop` to the offline simulator, the desktop Assist bridge or the ESP32 Assist component. Providers call `connected`, `listening`, `thinking`, `speaking`, `finished` and `failed` on the main loop. `set_amplitude` takes a normalized level from 0 to 1; without measurements the mouth uses a gentle periodic motion. Audio-task callbacks should hand off values to the main loop before touching the UI.
+`App::on_command` routes `Start`, `Watch` and `Stop` to the offline simulator, the desktop Assist bridge or the ESP32 Assist component. Providers call `connected`, `listening`, `thinking`, `speaking`, `finished` and `failed` on the main loop. `set_amplitude` takes a normalized level from 0 to 1; without measurements the mouth uses a gentle periodic motion. Audio-task callbacks should hand off values to the main loop before touching the UI.
 
 The simulator generates syllables and pauses. Hardware uses the direct ESPHome `speaker` path. A pipeline end can precede the last audio samples, so `modules/voice.yaml` observes the component until it stops running. `on_settings` wires panel brightness, software microphone mute and DAC volume. All ESP32 pins, credentials, codecs and network services are outside the host build.
 
@@ -46,7 +48,7 @@ The simulator generates syllables and pauses. Hardware uses the direct ESPHome `
 
 `make dev-voice` launches the same simulator executable through `voice/__main__.py`. A private inherited socket pair connects the two processes. Without that descriptor the simulator runs its offline provider. Neither mode changes the firmware.
 
-- `simulator/assist-bridge.h` polls on the LVGL thread. Each three-byte frame contains an operation, turn number and value. Start, stop and volume travel to the helper. Connection, thinking, playback level, completion and error travel back. The turn number rejects old events after cancellation.
+- `simulator/assist-bridge.h` polls on the LVGL thread. Each three-byte frame contains an operation, turn number and value. Start, watch, stop and volume travel to the helper. A listening event promotes the existing watch to a conversation. The device driver queues a manual start until the previous microphone stream stops. Connection, thinking, playback level, completion and error travel back. The turn number rejects old events after cancellation.
 - `voice/assist.py` authenticates with the Home Assistant WebSocket, assigns increasing request IDs, and streams mono 16 kHz signed PCM prefixed by the run's binary handler. Only events belonging to the current run reach its queue. Cancellation closes the audio device and unsubscribes. TTS URLs are restricted to the same origin, with redirects disabled.
 - `voice/audio.py` owns the default audio devices. Audio callbacks hand PCM or RMS levels to the asyncio loop. Actual playback drives the speaking state until the output buffer drains. Neither a WebSocket run-end nor a synthetic timer determines the end of speech.
 
