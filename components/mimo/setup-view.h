@@ -6,14 +6,13 @@
 namespace mimo {
 
 struct SetupView {
-  static void draw(const Paint& p, const Onboarding& setup, const char* password, uint32_t now) {
+  static void draw(const Paint& p, const Onboarding& setup, uint32_t now) {
     const auto ink = lv_color_hex(0xf1faff), dim = lv_color_hex(0xa9c4cc);
     const auto aqua = lv_color_hex(0x6bf4e6), coral = lv_color_hex(0xffaa8b);
     const auto base = lv_color_hex(0x1cdbfa), dark = lv_color_hex(0x07171e);
     const auto* title = &lv_font_montserrat_28;
     const auto* small = &lv_font_montserrat_16;
     const auto step = setup.step;
-    const auto& who = setup.identity;
     const bool scan = step == Step::Scan || step == Step::Retry;
     const int eye_y = scan ? 49 : 78;
     const int height = now % 3860 < 120 ? 5 : (scan ? 24 : 40);
@@ -27,16 +26,14 @@ struct SetupView {
       p.text(122, 363, 222, text, dark);
     };
     if (scan) {
-      char welcome[32];
-      std::snprintf(welcome, sizeof(welcome), "Hi, I'm %s", who.name);
-      p.text(65, 87, 336, step == Step::Retry ? "Try Wi-Fi again" : welcome,
+      p.text(65, 87, 336, step == Step::Retry ? "Try Wi-Fi again" : "Hi, I'm Mimo",
              step == Step::Retry ? coral : ink, title);
       p.text(56, 376, 354, "Scan to set up Wi-Fi", ink);
       p.text(113, 414, 240, "Need help?", aqua, small);
     } else if (step == Step::Help) {
       heading("Join my network");
-      p.text(27, 202, 412, who.network, aqua, title);
-      p.text(21, 244, 424, password, ink);
+      p.text(27, 202, 412, setup.wifi.network, aqua, title);
+      p.text(21, 244, 424, setup.wifi.passphrase.c_str(), ink);
       line(287, "Open http://192.168.4.1");
       button("Back to QR");
     } else if (step == Step::Link) {
@@ -44,7 +41,7 @@ struct SetupView {
       line(183, "Home Assistant > Settings");
       line(213, "Devices & services");
       line(243, "Add ESPHome");
-      p.text(30, 283, 406, who.device, aqua, title);
+      p.text(30, 283, 406, setup.wifi.device.c_str(), aqua, title);
       p.text(30, 318, 406, setup.address, dim, small);
       p.text(80, 375, 306, "Start over", coral);
     } else if (step == Step::Ready) {

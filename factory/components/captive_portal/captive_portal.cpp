@@ -1,6 +1,7 @@
 #include "captive_portal.h"
 #include "esphome/components/wifi/scan_list.h"
 #include "esphome/components/wifi/wifi_component.h"
+#include "esphome/core/application.h"
 #include "esphome/core/helpers.h"
 
 namespace esphome::captive_portal {
@@ -15,16 +16,15 @@ void CaptivePortal::setup() {
   disable_loop();
 }
 
-bool CaptivePortal::enable_wifi(bool paired, const char* network) {
-  uint8_t bytes[10];
-  if (!random_bytes(bytes, sizeof(bytes)))
+bool CaptivePortal::enable_wifi(bool paired, mimo::SetupWifi& setup) {
+  mimo::SetupWifi::Random bytes;
+  if (!random_bytes(bytes.data(), bytes.size()))
     return false;
-  format_hex_to(password_, bytes, sizeof(bytes));
-  network_ = network;
+  setup.assign(App.get_friendly_name().c_str(), bytes);
   auto* radio = wifi::global_wifi_component;
   auto ap = radio->get_ap();
-  ap.set_ssid(network);
-  ap.set_password(password_);
+  ap.set_ssid(setup.network);
+  ap.set_password(setup.passphrase);
   radio->set_ap(ap);
   // A router outage on an installed unit must not start the setup network.
   if (paired)
@@ -68,7 +68,7 @@ void CaptivePortal::connected() {
 void CaptivePortal::networks(AsyncWebServerRequest* request) {
   auto* out = request->beginResponseStream("application/json");
   out->addHeader("Cache-Control", "no-store");
-  out->printf(R"({"device":"%s","status":"%s","networks":[)", network_.c_str(),
+  out->printf(R"({"device":"%s","status":"%s","networks":[)", App.get_friendly_name().c_str(),
               joining() ? "joining"
               : retry() ? "retry"
                         : "idle");

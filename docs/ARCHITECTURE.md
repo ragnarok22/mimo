@@ -55,6 +55,6 @@ The simulator generates syllables and pauses. Hardware uses the direct ESPHome `
 
 `device.yaml` and `factory.yaml` include the same `modules/hardware.yaml`. Only the factory profile replaces ESPHome's default captive portal with `factory/components/captive_portal`. ESPHome owns the radio, access point lifetime, settings storage and native API key. The component serves the embedded HTML, lists scan results and defers connection requests to the main loop. The on-connect callback verifies the selected SSID before persisting credentials.
 
-`onboarding.h` models first boot independently of LVGL. `setup-view.h` renders the current step. `app.h` handles the QR widget, touch input and gating voice activation until the user finishes setup. The stable nickname is derived from the node suffix. Discovery uses ESPHome's original name.
+`onboarding.h` models first boot independently of LVGL. `setup-view.h` renders the current step. `app.h` handles the QR widget, touch input and gating voice activation until the user finishes setup. The screen and phone page introduce the device as Mimo. `setup-wifi.h` builds a temporary SSID and passphrase from separate random bytes at boot. The radio, QR and manual setup screen share those values. Discovery and the pairing instructions use ESPHome’s stable friendly name.
 
 `scripts/preview-setup.py` serves the exact same page on loopback with sample data. A private socket pair sends single-character events to `simulator/setup-preview.h`. This path cannot configure Wi-Fi or talk to Home Assistant.

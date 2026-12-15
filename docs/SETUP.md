@@ -6,13 +6,14 @@ These instructions are for a Mimo that shows a QR code when you turn it on. Have
 
 ## On your phone
 
-1. Power on Mimo. It introduces itself with a nickname like **Cloudy** or **Wink**. Scan the QR on your own device and accept the invitation to join its temporary network. Stay connected if your phone warns that this network has no internet.
+1. Power on Mimo. When you see **“Hi, I’m Mimo”**, scan the QR on your own device. Accept the invitation to join a temporary network like **Mimo-Cloudy42** or **Mimo-Boop07**. Stay connected if your phone warns that this network has no internet.
 2. A Wi-Fi setup page should open. If it doesn't, open [the local setup page](http://192.168.4.1/) while still on Mimo's network. **Need help?** on the round screen shows the network name, temporary password and address for manual entry.
 3. Select your home Wi-Fi or tap **Other network** to type its name. Enter the home network password and tap **Connect to Wi-Fi**. The page follows your phone's language with a switch between English and Spanish. The round screen uses English.
-4. Watch the round screen. Once it shows **Wi-Fi connected**, the temporary network closes. Return your phone to your home network. In Home Assistant open **Settings → Devices & services** and add the discovered ESPHome device. Match the suffix on screen, for example **Mimo ab1234** for **Cloudy-ab1234**. You can rename it in Home Assistant.
+4. Watch the round screen. Once it shows **Wi-Fi connected**, the temporary network closes. Return your phone to your home network. In Home Assistant open **Settings → Devices & services** and add the discovered ESPHome device. Match the device name on the round screen, for example **Mimo ab1234**. This name stays the same even when the temporary network changes. You can rename it in Home Assistant.
 5. When Mimo says **We're connected!**, tap **Let's go**. Tap the face and ask “What time is it?” or try a light you've exposed to Assist. The microphone starts on a separate tap.
 
 <img src="../assets/setup-phone.png" alt="Spanish-language phone setup with three sample networks and a demo password" width="310">
+<img src="../assets/setup-help.png" alt="Mimo’s manual setup screen showing a sample temporary network and password" width="310">
 
 ## If something gets in the way
 
@@ -40,6 +41,6 @@ make flash-factory PORT=/dev/cu.usbmodem101
 
 Substitute your actual USB port. The shareable profile is `factory.yaml`. Its output is `.esphome/build/mimo-voice/build/firmware.factory.bin`. **Keep every binary under `.esphome/build/mimo/` private.** The personal profile also produces a file named `firmware.factory.bin` and embeds your own credentials.
 
-- The temporary WPA network has a new random password for each boot. The QR contains only its SSID and password. The ESP32 serves the entire page locally over HTTP on that network. Wi-Fi credentials travel in a POST body and are saved on the device after a successful join.
+- Each setup boot creates a temporary WPA network named `Mimo-` followed by a random word and two digits. Its password starts with an independently chosen word followed by four groups of random characters. Both stay the same during retries until you restart. The QR contains only the temporary SSID and password. The ESP32 serves the entire page locally over HTTP on that network. Wi-Fi credentials travel in a POST body and are saved on the device after a successful join.
 - Pair promptly on a trusted network. Home Assistant can set the unit's native API encryption key during the [ESPHome provisioning window](https://esphome.io/components/provisioning/). Anyone with network access to an unclaimed unit could attempt to claim it first. The firmware needs no Home Assistant URL or long-lived token.
 - Once paired, the unit reconnects automatically. A router outage does not reopen setup on a paired device. Use the physical reset flow to change networks. Firmware updates for this profile use USB. The [personal build](HARDWARE.md#first-installation) retains encrypted OTA.

@@ -21,13 +21,12 @@ esphome:
             mimo::app.on_restart = []() { App.safe_reboot(); };
             // Wi-Fi remains off until the per-boot WPA password has been installed.
             const bool paired = id(native_api).get_noise_ctx().has_psk();
-            mimo::app.identity().assign(App.get_name().c_str());
-            if (id(portal).enable_wifi(paired, mimo::app.identity().network)) {
+            if (id(portal).enable_wifi(paired, mimo::app.setup_wifi())) {
               if (!paired || !id(radio).has_sta()) {
-                mimo::app.setup_start(id(setup_qr), id(portal).password());
+                mimo::app.setup_start(id(setup_qr));
               }
             } else {
-              mimo::app.setup_start(id(setup_qr), "");
+              mimo::app.setup_start(id(setup_qr));
               mimo::app.setup_expired();
             }
 

@@ -3,8 +3,10 @@
 #include "mimo/onboarding.h"
 #include "mimo/settings.h"
 #include "simulated-voice.h"
+#include <algorithm>
 #include <cassert>
 #include <cstdio>
+#include <cstring>
 
 using namespace mimo;
 
@@ -108,11 +110,43 @@ static void simulation() {
   assert(!settings.valid());
 }
 
+static void setup_credentials() {
+  SetupWifi wifi;
+  SetupWifi::Random bytes{3, 0, 42, 1};
+  wifi.assign("Mimo ab1234", bytes);
+  assert(std::strcmp(wifi.network, "Mimo-Cloudy42") == 0);
+  assert(wifi.device == "Mimo ab1234");
+  assert(wifi.passphrase.starts_with("Boop-"));
+  const auto initial = wifi.passphrase;
+
+  bytes[0] = 1;
+  bytes[2] = 7;
+  wifi.assign("Mimo ab1234", bytes);
+  assert(std::strcmp(wifi.network, "Mimo-Boop07") == 0);
+  assert(wifi.device == "Mimo ab1234" && wifi.passphrase == initial);
+  for (size_t i = 4; i < bytes.size(); ++i) {
+    bytes[i] = 255;
+    wifi.assign("Mimo ab1234", bytes);
+    assert(wifi.passphrase != initial);
+    assert(std::strcmp(wifi.network, "Mimo-Boop07") == 0);
+    bytes[i] = 0;
+  }
+  for (unsigned i = 0; i < 256; ++i) {
+    bytes.fill(i);
+    wifi.assign("Mimo ab1234", bytes);
+    const std::string ssid(wifi.network);
+    assert(ssid.starts_with("Mimo-"));
+    assert(ssid.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", 5) ==
+           ssid.size() - 2);
+    assert(ssid.find_last_not_of("0123456789") == ssid.size() - 3);
+    assert(wifi.passphrase.size() <= 26 &&
+           std::count(wifi.passphrase.begin(), wifi.passphrase.end(), '-') == 4);
+    assert(wifi.passphrase.find_first_of(";:,\\") == std::string::npos);
+  }
+}
+
 static void onboarding() {
   Onboarding o;
-  o.identity.assign("mimo-voice-ab1234");
-  assert(std::strcmp(o.identity.network, "Cloudy-ab1234") == 0);
-  assert(std::strcmp(o.identity.device, "Mimo ab1234") == 0);
   o.status(true, false, false);
   assert(!o.active());
   o.step = Step::Waiting;
@@ -134,6 +168,7 @@ static void onboarding() {
 }
 
 int main() {
+  setup_credentials();
   onboarding();
   interaction();
   privacy_and_sleep();

@@ -12,8 +12,10 @@ inline int input = -1;
 inline void start() {
   app.connected(false);
   app.navigate(Page::Face);
-  app.identity().assign("mimo-voice-ab1234");
-  app.setup_start(qr_code, "00001111222233334444");
+  // Fixed sample bytes keep screenshots reproducible without using a real network.
+  app.setup_wifi().assign("Mimo ab1234",
+                          {3, 0, 42, 1, 7, 24, 14, 29, 5, 18, 30, 4, 26, 8, 10, 23, 20, 31, 9, 3});
+  app.setup_start(qr_code);
   app.setup_status(true, false, false);
 }
 

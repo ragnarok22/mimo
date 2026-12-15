@@ -329,7 +329,7 @@
       const $ = (id) => document.getElementById(id);
       const strings = {
         en: {
-          hi: "Hi, I’m ",
+          hello: "Hi, I’m Mimo",
           intro: "Choose the 2.4 GHz Wi-Fi network I’ll use to reach Home Assistant.",
           netLabel: "Your Wi-Fi",
           other: "Other network",
@@ -355,7 +355,7 @@
           invalid: "Use a network name up to 32 bytes and a password of 8 to 63 bytes.",
         },
         es: {
-          hi: "Hola, soy ",
+          hello: "Hola, soy Mimo",
           intro: "Elige la red Wi-Fi de 2,4 GHz que usaré para conectarme a Home Assistant.",
           netLabel: "Tu red Wi-Fi",
           other: "Otra red",
@@ -382,7 +382,6 @@
         },
       };
       let lang = navigator.language.startsWith("es") ? "es" : "en",
-        name = "Mimo",
         manual = false,
         selected = null;
       let preview = false,
@@ -397,8 +396,7 @@
       function render() {
         document.documentElement.lang = lang;
         put("language", lang === "es" ? "English" : "Español");
-        for (const id of ["intro", "netLabel", "passwordLabel", "connect", "note", "demo"]) put(id, t(id));
-        put("hello", t("hi") + name);
+        for (const id of ["hello", "intro", "netLabel", "passwordLabel", "connect", "note", "demo"]) put(id, t(id));
         put("manualToggle", t(manual ? "list" : "other"));
         $("manual").placeholder = t("manual");
         put("visibility", t($("password").type === "password" ? "show" : "hide"));
@@ -458,8 +456,7 @@
           if (!loaded) {
             loaded = true;
             preview = !!data.preview;
-            name = data.device.split("-")[0];
-            put("device", "Mimo " + data.device.split("-").pop());
+            put("device", data.device);
             if (data.status === "retry") errorKey = "bad";
             if (data.status === "joining") phase = "joining";
           }

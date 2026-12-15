@@ -43,17 +43,14 @@ public:
     frame();
   }
 
-  Identity& identity() { return setup_.identity; }
+  SetupWifi& setup_wifi() { return setup_.wifi; }
   Step setup_step() const { return setup_.step; }
 
-  // Borrow the portal's boot-lifetime buffer or the simulator's static fixture.
-  // The caller keeps it valid for both the QR and the manual setup screen.
-  void setup_start(lv_obj_t* qr, const char* password) {
+  void setup_start(lv_obj_t* qr) {
     page_ = Page::Face;
     offset_ = slide_from_ = 0;
     dragging_ = -1;
     setup_qr_ = qr;
-    setup_password_ = password;
     setup_.step = Step::Waiting;
     setup_changed();
   }
@@ -137,8 +134,8 @@ private:
       if (scan) {
         // Both fields are restricted to ASCII letters, digits and hyphens.
         char payload[96];
-        std::snprintf(payload, sizeof(payload), "WIFI:T:WPA;S:%s;P:%s;;", setup_.identity.network,
-                      setup_password_);
+        std::snprintf(payload, sizeof(payload), "WIFI:T:WPA;S:%s;P:%s;;", setup_.wifi.network,
+                      setup_.wifi.passphrase.c_str());
         lv_qrcode_set_quiet_zone(setup_qr_, true);
         if (lv_qrcode_update(setup_qr_, payload, std::strlen(payload)) != LV_RESULT_OK)
           setup_.step = Step::Help;
@@ -252,7 +249,7 @@ private:
 
   void draw(lv_layer_t* layer) const {
     if (setup_.active()) {
-      SetupView::draw(Paint(layer, 0), setup_, setup_password_, lv_tick_get());
+      SetupView::draw(Paint(layer, 0), setup_, lv_tick_get());
       if (reset_hold_)
         Paint(layer, 0).pill(233, 318,
                              std::min<uint32_t>(210u, (lv_tick_get() - reset_since_) * 210 / 3000),
@@ -265,7 +262,7 @@ private:
       const int dx = static_cast<int>(page) * 466 - offset_;
       if (std::abs(dx) < 466)
         SettingsView::draw(Paint(layer, dx), page, settings_, assistant_.online(), device, provider,
-                           dragging_, on_reset ? setup_.identity.name : nullptr);
+                           dragging_, on_reset != nullptr);
     }
   }
 
@@ -379,7 +376,6 @@ private:
   Onboarding setup_;
   Step reset_from_ = Step::Off;
   lv_obj_t* setup_qr_ = nullptr;
-  const char* setup_password_ = nullptr;
   bool reset_hold_ = false;
   uint32_t reset_since_ = 0, setup_frame_ = 0;
   Assistant assistant_;

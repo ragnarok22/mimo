@@ -35,7 +35,7 @@ class Preview(BaseHTTPRequestHandler):
         elif self.path == "/networks":
             data = {
                 "preview": True,
-                "device": "Cloudy-ab1234",
+                "device": "Mimo ab1234",
                 "networks": NETWORKS,
                 "status": "idle",
             }
