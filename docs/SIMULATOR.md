@@ -48,7 +48,24 @@ Press **W** in live voice mode to toggle [server-side wake detection](WAKE-WORD.
 
 The window shares settings with the offline simulator. Tap again or press **Space** on the face to cancel. Muting from settings also stops the current turn. Cancelling playback cannot undo a command that Home Assistant already executed. The number keys are disabled in live mode. The first tap while asleep only wakes Mimo.
 
-In push-to-talk mode the default input opens after Assist starts a turn and closes at the end of speech, on cancellation, on disconnect or after 20 seconds. Mimo sends microphone audio to the configured Home Assistant, whose providers may use cloud services. The desktop client keeps audio in memory and does not log transcripts or persist recordings. Playback follows the volume slider. Mimo waits for the complete TTS response before playback and animates the mouth from its samples. The speaker can remain silent for actions with no spoken response.
+In push-to-talk mode the default input opens after Assist starts a turn and closes at the end of speech, on cancellation, on disconnect or after 20 seconds. Mimo sends microphone audio to the configured Home Assistant, whose providers may use cloud services. The desktop client keeps audio in memory and does not log transcripts or persist recordings. Playback follows the volume slider. Mimo starts playing MP3 and WAV as samples arrive and animates the mouth from playback. Other supported formats load in full. The speaker can remain silent for actions with no spoken response.
+
+### Lights change before the spoken answer
+
+Run `make voice-check` to see the selected conversation agent and the local-command preference when available. After a spoken reply, `make dev-voice` prints one `Assist latency` line without transcripts, tool contents or URLs. Compare a slow request with a fast one using the same assistant.
+
+| Field | What it measures |
+| --- | --- |
+| `local` | Whether Assist handled the intent locally. Recognition and speech synthesis may still use online providers. |
+| `agent` | Time between intent start and the final answer. A device can change state during this interval. |
+| `tool_result_to_answer` | First tool result to the final answer, when reported. The tool result may refer to a different action than the light. |
+| `request_to_bytes` | Time waiting for the first bytes from the HA speech proxy. This can include server-side synthesis and network time. |
+| `bytes_to_play` | First bytes to the first playback callback, including buffering, decoding and device startup. |
+| `speech_end_to_play` | End of voice activity to the first playback callback. |
+
+A missing event appears as `--`. Intervals can overlap when Assist streams an answer. The on-screen **Synthesis** value can be short even if the speech provider takes seconds to deliver audio. The TTS events may only announce a URL.
+
+If `local=no` and `agent` dominates, check **Settings → Voice assistants → your assistant → Prefer handling commands locally** in Home Assistant. Recognized commands can then bypass the AI agent. For delays before the first audio bytes, compare the same command with another TTS engine. Use **Voice assistants → ⋮ → Debug** to compare the matching Assist run.
 
 ### Optional local settings
 

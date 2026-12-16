@@ -110,14 +110,14 @@ class AssistFixture(unittest.IsolatedAsyncioTestCase):
     def command(self, op, turn=1, value=65):
         self.reader.feed_data(bytes([ord(op), turn, value]))
 
-    async def begin_turn(self):
+    async def begin_turn(self, **run_data):
         run = await self.next_input("assist_pipeline/run")
         self.assertEqual(run["pipeline"], "es")
         self.assertEqual(run["input"], {"sample_rate": 16000})
         self.assertEqual((run["start_stage"], run["end_stage"]), ("stt", "tts"))
         ws, rid = self.connections[-1], run["id"]
         await ws.send_json({"type": "result", "id": rid, "success": True})
-        await event(ws, rid, "run-start", runner_data={"stt_binary_handler_id": 42})
+        await event(ws, rid, "run-start", runner_data={"stt_binary_handler_id": 42}, **run_data)
         await event(ws, rid, "stt-start")
         pcm = await self.next_input("pcm")
         self.assertEqual(pcm[0], 42)

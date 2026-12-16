@@ -47,9 +47,11 @@ The simulator generates syllables and pauses. Hardware uses the direct ESPHome `
 `make dev-voice` launches the same simulator executable through `voice/__main__.py`. A private inherited socket pair connects the two processes. Without that descriptor the simulator runs its offline provider. Neither mode changes the firmware.
 
 - `simulator/assist-bridge.h` polls on the LVGL thread. Each three-byte frame contains an operation, turn number and value. Start, watch, stop and volume travel to the helper. A listening event promotes the existing watch to a conversation. The device driver queues a manual start until the previous microphone stream stops. Connection, thinking, playback level, completion and error travel back. The turn number rejects old events after cancellation.
-- `voice/transport.py` validates configuration, authenticates the WebSocket, lists pipelines and downloads TTS audio. URLs are restricted to the same origin, with redirects disabled.
+- `voice/transport.py` validates configuration, authenticates the WebSocket, lists pipelines and streams up to 16 MiB per TTS response. Only same-origin TTS proxy URLs are accepted. Redirects are disabled.
 - `voice/assist.py` coordinates reconnects, desktop commands, the active turn and playback. It assigns increasing request IDs and reserves the following ID for unsubscription.
 - `voice/pipeline.py` owns a single run's bounded queue, wake and capture deadlines, PCM framing and ordered Assist events. Each PCM chunk is mono 16 kHz signed audio prefixed by the run's binary handler. Cancellation closes the audio device and retires the active run.
+- When `run-start` advertises a streaming URL, `intent-progress` with `tts_start_streaming` starts playback. Otherwise `tts-end` provides the URL. A single task group waits for the Assist run and playback, cancelling both on error or interruption. Text deltas stay out of the event queue.
+- `voice/stream.py` decodes WAV and MP3 in a worker. It feeds a bounded PCM queue so the device callback never waits on network data. Other formats use the complete in-memory response. `voice/timing.py` records only event times and the local processing flag.
 - `voice/audio.py` owns the default audio devices. Audio callbacks hand PCM or RMS levels to the asyncio loop. Actual playback drives the speaking state until the output buffer drains. Neither a WebSocket run-end nor a synthetic timer determines the end of speech.
 
 ## First boot

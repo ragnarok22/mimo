@@ -7,6 +7,7 @@ import re
 import aiohttp
 
 from .audio import SAMPLE_RATE
+from .timing import TurnTiming
 from .transport import VoiceError
 
 CAPTURE_TIMEOUT = 20
@@ -72,13 +73,22 @@ class PipelineRun:
         self.turn = turn
         self.wake = wake
         self.events = asyncio.Queue(maxsize=128)
+        self.timing = TurnTiming()
+        self._stream_signalled = False
 
     def accept(self, msg):
         if msg.get("id") != self.id:
             return
-        # Streaming text cannot block disconnect detection or displace a control event.
+        # Keep one audio-ready signal. Text deltas must never fill the control queue.
         if msg.get("type") == "event" and msg["event"]["type"] == "intent-progress":
-            return
+            data = msg["event"].get("data") or {}
+            delta = data.get("chat_log_delta")
+            if isinstance(delta, dict) and delta.get("role") == "tool_result":
+                self.timing.mark("tool-result")
+            if self._stream_signalled or data.get("tts_start_streaming") is not True:
+                return
+            self._stream_signalled = True
+            msg = {"type": "event", "event": {"type": "intent-progress"}}
         if self.events.full():
             raise ConnectionError("Assist queue overflow")
         self.events.put_nowait(msg)
@@ -92,7 +102,7 @@ class PipelineRun:
                     {"id": self.id + 1, "type": "unsubscribe_events", "subscription": self.id}
                 )
 
-    async def run(self, ws, pipeline, audio, emit):
+    async def run(self, ws, pipeline, audio, emit, speak):
         timeout = 60 + (WAKE_TIMEOUT if self.wake else 0)
         request = {
             "id": self.id,
@@ -109,13 +119,14 @@ class PipelineRun:
 
         async with asyncio.timeout(timeout + 5):
             await ws.send_json(request)
-            return await self._stream(ws, audio, emit)
+            await self._stream(ws, audio, emit, speak)
 
-    async def _stream(self, ws, audio, emit):
+    async def _stream(self, ws, audio, emit, speak):
         waiting = self.wake
         handler = None
-        path = None
-        silent_reply = False
+        stream_path = None
+        started = False
+        complete = False
         with contextlib.ExitStack() as mic:
 
             def enqueue(chunk):
@@ -145,6 +156,9 @@ class PipelineRun:
                             return None
                         raise pipeline_error(data)
                     if kind == "run-start" and handler is None:
+                        output = data.get("tts_output") or {}
+                        if output.get("stream_response") is True:
+                            stream_path = output.get("url")
                         handler = bytes([data["runner_data"]["stt_binary_handler_id"]])
                         if not waiting:
                             start_deadline()
@@ -168,16 +182,29 @@ class PipelineRun:
                         handler = None
                         emit("T", self.turn)
                     if kind in MARKS:
+                        self.timing.mark(kind)
                         emit("M", self.turn, MARKS[kind])
-                    if kind == "intent-end":
-                        silent_reply = True
+                    if (
+                        kind == "intent-progress"
+                        and stream_path
+                        and not started
+                        and not waiting
+                        and handler is None
+                    ):
+                        speak(stream_path)
+                        started = True
+                    elif kind == "intent-end":
+                        if isinstance(data.get("processed_locally"), bool):
+                            self.timing.local = data["processed_locally"]
+                        complete = not started  # Actions may finish without a spoken reply.
                     elif kind == "tts-start":
-                        silent_reply = False
-                    elif kind == "tts-end":
-                        path = data["tts_output"]["url"]
+                        complete = False
+                    elif kind == "tts-end" and not waiting:
+                        if not started:
+                            speak(data["tts_output"]["url"])
+                            started = True
+                        complete = True
                     elif kind == "run-end":
-                        if waiting:
-                            return None
-                        if not path and not silent_reply:
+                        if not waiting and not complete:
                             raise VoiceError("Assist ended before completing the request.")
-                        return path
+                        return

@@ -61,11 +61,15 @@ async def check(config):
         for key, stage in (
             ("wake_word_entity", "Wake word provider"),
             ("wake_word_id", "Wake word"),
+            ("conversation_engine", "Conversation agent"),
             ("stt_engine", "Speech-to-text"),
             ("tts_engine", "Text-to-speech"),
         ):
             engine = pipeline.get(key)
             print(f"  {stage}: {json.dumps(engine) if engine else 'None'}")
+        local = pipeline.get("prefer_local_intents")
+        if isinstance(local, bool):
+            print(f"  Prefer local commands: {'yes' if local else 'no'}")
     if selected_pipeline is None:
         raise VoiceError("Selected assistant not found. Check the pipeline ID in voice.local.toml.")
     if not selected_pipeline.get("stt_engine") or not selected_pipeline.get("tts_engine"):
