@@ -5,7 +5,15 @@
 namespace mimo::smoke {
 
 inline void live_voice(Scenario& s, bool wake) {
-  s.state(State::Idle, "boot with Assist");
+  s.state(State::Idle, "boot with desktop voice");
+  if (assist_bridge.is_hermes()) {
+    s.then([] {
+      check(std::string_view(app.provider) == "Hermes", "Hermes provider label");
+      check(!app.wake_enabled(), "Hermes wake unavailable");
+    });
+    s.key(SDLK_w);
+    s.then([] { check(!app.watching(), "no Hermes background microphone"); });
+  }
   if (wake) {
     s.then([] { check(!app.wake_enabled(), "desktop opt-in"); });
     s.key(SDLK_w);

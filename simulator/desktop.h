@@ -94,13 +94,17 @@ inline void start_simulator(esphome::sdl::Sdl* panel, lv_obj_t* stage, lv_obj_t*
     app.on_command = [](Command command) { assist_bridge.command(command); };
     app.on_settings = [](const Settings& settings, bool) { assist_bridge.volume(settings.volume); };
     lv_timer_create([](lv_timer_t*) { assist_bridge.poll(); }, 10, nullptr);
-    panel->add_key_listener(SDLK_w, [](bool down) {
-      if (down)
-        app.toggle_wake();
-    });
-    ESP_LOGI(
-        "mimo",
-        "Live Assist | Space talk/stop | W wake word | Tab settings | Esc face | F12 snapshot");
+    if (assist_bridge.is_hermes()) {
+      ESP_LOGI("mimo", "Live Hermes | Space talk/stop | Tab settings | Esc face | F12 snapshot");
+    } else {
+      panel->add_key_listener(SDLK_w, [](bool down) {
+        if (down)
+          app.toggle_wake();
+      });
+      ESP_LOGI(
+          "mimo",
+          "Live Assist | Space talk/stop | W wake word | Tab settings | Esc face | F12 snapshot");
+    }
   } else {
     ESP_LOGI("mimo", "1-9 expressions | Space talk/stop | Tab settings | Esc face | F12 snapshot");
     app.provider = nullptr;

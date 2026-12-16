@@ -38,6 +38,8 @@ ESPHome stores desktop preferences at `~/.esphome/prefs/mimo-simulator.prefs`. F
 
 ## Live desktop voice
 
+For the experimental independent Hermes provider, see [Hermes desktop voice](HERMES.md). Assist remains the default.
+
 1. In Home Assistant, open **Settings → Voice assistants**. Choose a preferred assistant with speech recognition, a conversation agent and text-to-speech. Test it in Home Assistant first. For Spanish, select a Spanish pipeline and a Spanish voice.
 2. In your Home Assistant profile, open **Security → Long-lived access tokens** and create a token for Mimo. Keep it private. It grants the permissions of its owner. A non-admin user with access to the devices you want to control is a good choice.
 3. From the checkout run `make setup` once, then `make dev-voice`. The command compiles the same native window and installs the optional Python audio and network packages with uv.

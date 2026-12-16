@@ -23,7 +23,7 @@ jobs:
       - run: make test
       - name: Compile and exercise the native simulator
         run: make smoke
-      - name: Exercise desktop voice against a local Assist fixture
+      - name: Exercise desktop voice against local Assist and Hermes fixtures
         run: make test-voice
 
   firmware:

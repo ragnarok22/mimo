@@ -7,7 +7,7 @@ SOURCES := $(wildcard factory/components/captive_portal/*.cpp factory/components
 PORT ?= $(firstword $(wildcard /dev/cu.usbmodem* /dev/ttyACM*))
 HOST ?= mimo.local
 
-.PHONY: setup dev dev-setup dev-voice voice-check test-voice simulator build build-factory build-tailscale flash-factory flash flash-tailscale ota ota-tailscale logs test smoke lint format clean help
+.PHONY: setup dev dev-setup dev-voice dev-hermes voice-check test-voice simulator build build-factory build-tailscale flash-factory flash flash-tailscale ota ota-tailscale logs test smoke lint format clean help
 
 setup: ## Install development dependencies and initialize local secrets
 	@command -v uv >/dev/null || brew install uv
@@ -24,10 +24,13 @@ dev-setup: simulator ## Preview first boot and the mobile page with sample data
 dev-voice: simulator ## Run the simulator with a microphone and Home Assistant Assist
 	uv run --locked --group voice python -m voice .esphome/build/mimo-simulator/.pioenvs/mimo-simulator/program
 
+dev-hermes: simulator ## Run desktop voice with Hermes STT, agent and TTS
+	uv run --locked --group voice python -m voice --hermes .esphome/build/mimo-simulator/.pioenvs/mimo-simulator/program
+
 voice-check: ## List Assist pipelines and voice services without using the microphone
 	uv run --locked --group voice python -m voice --check
 
-test-voice: ## Test Assist with a local server and virtual audio devices
+test-voice: ## Test desktop voice providers with local servers and virtual audio devices
 	@mkdir -p .build
 	$(ESPHOME) compile smoke.yaml
 	uv run --locked --group voice python -m unittest discover -s tests -p 'test_voice*.py' -v
