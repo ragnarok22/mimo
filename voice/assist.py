@@ -2,12 +2,13 @@
 
 import asyncio
 import logging
+from contextlib import aclosing
 
 import aiohttp
 import miniaudio
 
 from .pipeline import PipelineRun, RunRejected
-from .transport import Config, VoiceError, connection, download, list_pipelines
+from .transport import Config, VoiceError, connection, download, list_pipelines, speech_chunks
 
 # Keep the original import surface for desktop clients.
 __all__ = ["Assist", "Config", "VoiceError", "download", "list_pipelines"]
@@ -88,17 +89,27 @@ class Assist:
     async def _turn(self, ws, run):
         def level(value):
             if self.active is run:
+                run.timing.mark("play")
                 self.emit("A", run.turn, value)
+
+        async def play(path):
+            run.timing.mark("request")
+            stream = speech_chunks(self.session, self.config.url, path)
+            async with asyncio.timeout(180), aclosing(stream):
+                await self.audio.play_stream(run.timing.measure_bytes(stream), level)
 
         rejected = False
         try:
-            path = await run.run(ws, self.config.pipeline, self.audio, self.emit)
-            if path:
-                data = await download(self.session, self.config.url, path)
-                async with asyncio.timeout(180):
-                    await self.audio.play(data, level)
+            # Keep reading Assist while audio plays. Either failure cancels both,
+            # and the UI finishes only after run-end and the speaker have drained.
+            async with asyncio.TaskGroup() as tasks:
+                def speak(path):
+                    tasks.create_task(play(path))
+
+                await run.run(ws, self.config.pipeline, self.audio, self.emit, speak)
+            run.timing.report()
             self.emit("D", run.turn)
-        except (
+        except* (
             VoiceError,
             miniaudio.MiniaudioError,
             aiohttp.ClientError,
@@ -107,7 +118,8 @@ class Assist:
             TypeError,
             ValueError,
             RuntimeError,
-        ) as exc:
+        ) as errors:
+            exc = errors.exceptions[0]
             if isinstance(exc, VoiceError):
                 rejected = isinstance(exc, RunRejected)
                 LOG.error("%s", exc)

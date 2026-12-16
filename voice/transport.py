@@ -40,7 +40,7 @@ async def reject_redirect(*_):
     raise VoiceError("Use the final Home Assistant URL, without redirects.")
 
 
-async def download(session, base, path):
+async def speech_chunks(session, base, path):
     url = base.join(URL(path))
     if (
         url.origin() != base.origin()
@@ -53,14 +53,21 @@ async def download(session, base, path):
     async with session.get(url, allow_redirects=False) as response:
         if response.status != 200:
             raise VoiceError(f"Could not fetch speech (HTTP {response.status}).")
-        audio = bytearray()
-        async for chunk in response.content.iter_chunked(65536):
-            if len(audio) + len(chunk) > MAX_AUDIO:
+        size = 0
+        if (response.content_length or 0) > MAX_AUDIO:
+            raise VoiceError("Speech exceeds the 16 MiB desktop limit.")
+        async for chunk in response.content.iter_chunked(16384):
+            size += len(chunk)
+            if size > MAX_AUDIO:
                 raise VoiceError("Speech exceeds the 16 MiB desktop limit.")
-            audio.extend(chunk)
-        if not audio:
+            yield chunk
+        if not size:
             raise VoiceError("Empty speech response.")
-        return bytes(audio)
+
+
+async def download(session, base, path):
+    """Compatibility helper for callers that need the complete recording."""
+    return b"".join([chunk async for chunk in speech_chunks(session, base, path)])
 
 
 @contextlib.asynccontextmanager

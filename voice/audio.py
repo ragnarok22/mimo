@@ -7,6 +7,8 @@ from math import sqrt
 
 import miniaudio as ma
 
+from .stream import PLAYBACK_RATE, PlaybackBuffer
+
 SAMPLE_RATE = 16000
 PERIOD_MS = 20
 
@@ -50,6 +52,37 @@ class Audio:
             yield
 
     async def play(self, data, report):
+        """Play an already complete recording."""
+        with contextlib.closing(
+            ma.stream_memory(data, nchannels=1, sample_rate=PLAYBACK_RATE)
+        ) as decoder:
+            await self._play(decoder, report)
+
+    async def play_stream(self, chunks, report):
+        buffer = PlaybackBuffer()
+
+        async def feed():
+            async for chunk in chunks:
+                buffer.source.chunks.put(chunk)
+            buffer.source.chunks.put(None)
+
+        async def listen():
+            await buffer.ready.wait()
+            with contextlib.closing(buffer.samples()) as samples:
+                next(samples)
+                await self._play(samples, report)
+
+        worker = asyncio.create_task(asyncio.to_thread(buffer.decode))
+        tasks = [asyncio.create_task(feed()), asyncio.create_task(listen())]
+        try:
+            await asyncio.gather(*tasks, asyncio.shield(worker))
+        finally:
+            buffer.stop()
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, worker, return_exceptions=True)
+
+    async def _play(self, decoder, report):
         """Drive the mouth from samples requested by the actual playback callback."""
         loop = asyncio.get_running_loop()
         done = asyncio.Event()
@@ -72,12 +105,9 @@ class Audio:
             while True:
                 yield b""
 
-        with (
-            contextlib.closing(ma.stream_memory(data, nchannels=1, sample_rate=24000)) as decoder,
-            ma.PlaybackDevice(
-                nchannels=1, sample_rate=24000, buffersize_msec=PERIOD_MS, backends=self.backends
-            ) as speaker,
-        ):
+        with ma.PlaybackDevice(
+            nchannels=1, sample_rate=PLAYBACK_RATE, buffersize_msec=PERIOD_MS, backends=self.backends
+        ) as speaker:
             if speaker.backend.lower() == "null" and not self.backends:
                 raise ma.MiniaudioError("No speaker")
             speaker.set_master_volume(self._volume)

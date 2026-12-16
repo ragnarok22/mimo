@@ -74,6 +74,8 @@ class ConfigurationTests(AssistFixture):
                                 "name": "Español",
                                 "wake_word_entity": "wake_word.lab",
                                 "wake_word_id": "hey_jarvis",
+                                "conversation_engine": "conversation.demo",
+                                "prefer_local_intents": False,
                                 "stt_engine": "stt.whisper",
                                 "tts_engine": "tts.piper",
                                 "private": "PRIVATE",
@@ -96,6 +98,8 @@ class ConfigurationTests(AssistFixture):
         self.assertIn('pipeline = "es"', override)
         self.assertIn("wake_word.lab", override)
         self.assertIn("hey_jarvis", override)
+        self.assertIn('Conversation agent: "conversation.demo"', override)
+        self.assertIn("Prefer local commands: no", override)
         self.assertIn("stt.whisper", override)
         self.assertIn("tts.piper", override)
         self.assertNotIn("PRIVATE", override)
