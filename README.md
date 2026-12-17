@@ -29,6 +29,13 @@ For hands-free use, configure a wake word in Home Assistant and press **W** in `
 
 See [Live desktop voice](docs/SIMULATOR.md#live-desktop-voice) for permissions, optional configuration and troubleshooting. Use `make dev` for the offline simulator.
 
+## Talk to Hermes from the Mac (experimental)
+
+Configure a Hermes profile with working speech-to-text and text-to-speech,
+enable its API server and [Audio API plugin](https://github.com/axAilotl/hermes-audio-api),
+then run `make dev-hermes`. See the [Hermes desktop guide](docs/HERMES.md)
+for credentials, connection options and limitations. Home Assistant is not required.
+
 ## Set up a new Mimo
 
 For a bare **Waveshare ESP32-S3-Touch-AMOLED-1.75C**, open the USB installer in [English](https://ragnarok22.github.io/mimo/) or [Spanish](https://ragnarok22.github.io/mimo/es/) on desktop Chrome or Edge. The experimental [factory install](docs/SETUP.md#install-from-the-browser) erases the entire device.
@@ -60,8 +67,9 @@ For travel, the optional [Tailscale profile](docs/TAILSCALE.md) runs on the ESP3
 | `make dev` | Build and run the offline native simulator |
 | `make dev-setup` | Preview first boot and the phone page with simulated Wi-Fi and Assist |
 | `make dev-voice` | Run the native simulator with a microphone and Home Assistant Assist |
+| `make dev-hermes` | Run the native simulator with Hermes voice (experimental) |
 | `make voice-check` | List Assist pipelines and configured voice services without activating the microphone |
-| `make test-voice` | Check the live path with loopback Assist and virtual audio devices |
+| `make test-voice` | Check the live path with loopback Assist and Hermes with virtual audio devices |
 | `make simulator` | Compile the simulator only |
 | `make build` | Build personal USB and OTA images with your local credentials |
 | `make build-tailscale` | Build personal firmware with the pinned Tailscale client |

@@ -54,6 +54,15 @@ The simulator generates syllables and pauses. Hardware uses the direct ESPHome `
 - `voice/stream.py` decodes WAV and MP3 in a worker. It feeds a bounded PCM queue so the device callback never waits on network data. Other formats use the complete in-memory response. `voice/timing.py` records only event times and the local processing flag.
 - `voice/audio.py` owns the default audio devices. Audio callbacks hand PCM or RMS levels to the asyncio loop. Actual playback drives the speaking state until the output buffer drains. Neither a WebSocket run-end nor a synthetic timer determines the end of speech.
 
+## Desktop Hermes prototype
+
+`make dev-hermes` selects an alternative helper on the same inherited socket.
+It keeps the Assist bridge frame protocol and desktop audio driver; only the
+provider label and wake availability differ. `voice/hermes.py` owns bounded
+capture, remote STT, a non-streaming Hermes chat turn and remote TTS. No
+Home Assistant service or Kodor process is required. See [Hermes](HERMES.md)
+for endpoint contracts, cancellation limits and experimental setup.
+
 ## First boot
 
 `device.yaml` and `factory.yaml` include the same `modules/hardware.yaml`. Only the factory profile replaces ESPHome's default captive portal with `factory/components/captive_portal`. ESPHome owns the radio, access point lifetime, settings storage and native API key. The component serves the embedded HTML, lists scan results and defers connection requests to the main loop. The on-connect callback verifies the selected SSID before persisting credentials.

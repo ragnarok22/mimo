@@ -3,12 +3,13 @@
 #include "mimo/app.h"
 #include <cerrno>
 #include <cstdlib>
+#include <string_view>
 #include <sys/socket.h>
 #include <unistd.h>
 
 namespace mimo {
 
-// Only the dev-voice launcher supplies this private socket. Each frame has three bytes:
+// Only a desktop voice launcher supplies this private socket. Each frame has three bytes:
 // operation, turn number, value. The UI never receives credentials or raw audio.
 class AssistBridge {
 public:
@@ -21,10 +22,15 @@ public:
     int yes = 1;
     setsockopt(fd_, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof(yes));
 #endif
-    app.provider = "Home Assistant Assist";
-    app.enable_wake_control(false);
+    const char* provider = std::getenv("MIMO_VOICE_PROVIDER");
+    hermes_ = provider && std::string_view(provider) == "hermes";
+    app.provider = hermes_ ? "Hermes" : "Home Assistant Assist";
+    if (!hermes_)
+      app.enable_wake_control(false);
     return true;
   }
+
+  bool is_hermes() const { return hermes_; }
 
   void command(Command cmd) {
     if (cmd == Command::Stop) {
@@ -61,7 +67,7 @@ private:
     ::close(fd_);
     fd_ = -1;
     app.connected(false);
-    ESP_LOGE("mimo", "Voice helper stopped. Restart make dev-voice.");
+    ESP_LOGE("mimo", "Voice helper stopped. Restart the selected desktop voice target.");
   }
 
   void send_frame(uint8_t op, uint8_t value) {
@@ -109,6 +115,7 @@ private:
     }
   }
 
+  bool hermes_ = false;
   int fd_ = -1;
   uint8_t turn_ = 0;
   uint8_t frame_[3]{};
