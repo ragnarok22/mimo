@@ -15,6 +15,16 @@
 
 On some Mac keyboards use **Fn + F12**. A normal turn listens for 2.6 seconds, thinks for 1.8 seconds and speaks for 3.5 seconds. The mouth responds to a synthetic amplitude signal. The offline simulator neither records nor plays sound. Volume is stored for testing; brightness changes the on-screen preview.
 
+## Conversation memory
+
+In live voice mode, ask “What is the capital of Portugal?” and then “How many people live there?” Tap the face or use Space for each question. On the ESP32 you can also press BOOT. While **End chat** (**Finalizar chat**) is visible, follow-ups use the same provider session. Tap that button to start fresh. The button never activates the microphone.
+
+<img src="../assets/conversation.png" width="260" alt="Mimo with End chat below the face">
+
+The session expires after two idle minutes, measured from completion of the last turn. Override `mimo_conversation_seconds` under `substitutions` in the top-level YAML before compiling (0 to disable, up to 1800). Standby does not extend the window. Muting, cancelling a turn, losing the connection, an error, changing provider or restarting clears the local session. Existing wake-word settings still apply.
+
+Mimo keeps a temporary identifier in RAM. The selected agent must support sessions. Ending a conversation stops reusing its ID and leaves any provider-side logs, long-term memory and completed actions under that provider’s control.
+
 ## Expression shortcuts
 
 | Key | Expression | Key | Expression | Key | Expression |

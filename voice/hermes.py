@@ -5,6 +5,7 @@ import io
 import json
 import logging
 import math
+import secrets
 import struct
 import wave
 from dataclasses import dataclass, field
@@ -128,11 +129,14 @@ class HermesAPI:
         self.config = config
 
     async def request(
-        self, method, path, *, audio=False, data=None, body=None, limit=MAX_JSON
+        self, method, path, *, audio=False, data=None, body=None, limit=MAX_JSON, chat_id=None
     ):
         config = self.config
         base = config.audio_url if audio else config.chat_url
         key = config.audio_key if audio else config.chat_key
+        headers = {"Authorization": f"Bearer {key}"}
+        if chat_id and not audio and path == "chat/completions":
+            headers["X-Hermes-Session-Id"] = chat_id
         try:
             async with (
                 aiohttp.ClientSession(
@@ -140,7 +144,7 @@ class HermesAPI:
                         total=120 if method == "POST" else 8, sock_connect=5
                     ),
                     trust_env=False,
-                    headers={"Authorization": f"Bearer {key}"},
+                    headers=headers,
                 ) as session,
                 session.request(
                     method, base / path, json=body, data=data, allow_redirects=False
@@ -187,10 +191,11 @@ class HermesAPI:
             raise VoiceError("No usable transcript")
         return text.strip()
 
-    async def ask(self, text):
+    async def ask(self, text, chat_id):
         result = await self.json(
             "POST",
             "chat/completions",
+            chat_id=chat_id,
             body={
                 "model": self.config.model,
                 "messages": [{"role": "user", "content": text}],
@@ -267,6 +272,7 @@ class Hermes(VoiceProvider):
                 else:
                     reported_failure = False
                 if self.active is None and online != self.online:
+                    self.conversation_id = None
                     self.online = online
                     self.emit("+" if online else "-")
                     LOG.info("Hermes %s.", "connected" if online else "disconnected")
@@ -293,20 +299,26 @@ class Hermes(VoiceProvider):
             text = await self.api.transcribe(recording)
             send("M", 1)
             send("M", 2)
-            reply = await self.api.ask(text)
+            session = self.conversation_id or secrets.token_hex(16)
+            self.conversation_id = None
+            reply = await self.api.ask(text, session)
             send("M", 3)
             send("M", 4)
             speech = await self.api.speak(reply)
             send("M", 5)
             async with asyncio.timeout(180):
                 await self.audio.play(speech, lambda value: send("A", value))
+            if self.active == (turn, token):
+                self.conversation_id = session
             send("D")
         except VoiceError as exc:
             LOG.warning("Hermes voice turn failed: %s", exc)
+            self.conversation_id = None
             send("E")
         except Exception as exc:  # noqa: BLE001 - contain errors at the audio backend boundary
             # Audio backends can raise native exceptions. Never print upstream content.
             LOG.warning("Hermes voice turn failed (%s)", type(exc).__name__)
+            self.conversation_id = None
             send("E")
         finally:
             if self.active == (turn, token):

@@ -66,6 +66,12 @@ inline void live_voice(Scenario& s, bool wake) {
               app.metrics.between(Mark::SpeechEnd, Mark::Audio).has_value(),
           "live voice stages");
   });
+  s.then([] { check(app.conversation.open(), "conversation available"); });
+  s.capture("conversation");
+  s.tap(233, 410);
+  s.then([] {
+    check(!app.conversation.open() && app.state() == State::Idle, "end without recording");
+  });
   s.key(SDLK_SPACE);
   s.state(State::Speaking, "second reply");
   s.key(SDLK_SPACE);

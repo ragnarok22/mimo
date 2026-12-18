@@ -10,6 +10,7 @@ namespace esphome::mimo_hermes {
 struct Endpoint {
   const char* url;
   const char* key;
+  const char* session = nullptr;
 };
 
 constexpr size_t json_limit = 32 * 1024;
@@ -98,7 +99,8 @@ struct Protocol {
       return {std::string_view(reinterpret_cast<const char*>(job.data), length)};
     };
     const auto prompt = encode();
-    if (prompt[0].empty() || !receive(chat, "/chat/completions", json_type, prompt))
+    if (prompt[0].empty() ||
+        !receive({chat.url, chat.key, job.session}, "/chat/completions", json_type, prompt))
       return false;
     const auto flags = doc["hermes"].as<JsonObjectConst>();
     const auto choice = doc["choices"][0].as<JsonObjectConst>();

@@ -1,6 +1,7 @@
 #include "mimo_hermes.h"
 #include "esphome/core/log.h"
 #include <esp_heap_caps.h>
+#include <esp_random.h>
 
 namespace esphome::mimo_hermes {
 
@@ -30,6 +31,15 @@ void Hermes::work(void* context) {
   auto& job = self.turn_.job;
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if (job.size && !job.session[0]) {
+      uint8_t bytes[16];
+      esp_fill_random(bytes, sizeof(bytes));
+      constexpr char digits[] = "0123456789abcdef";
+      for (size_t i = 0; i < sizeof(bytes); ++i) {
+        job.session[2 * i] = digits[bytes[i] >> 4];
+        job.session[2 * i + 1] = digits[bytes[i] & 15];
+      }
+    }
     const bool success = exchange(self.protocol_, job);
     if (!success && !job.cancelled)
       ESP_LOGW("mimo.hermes", "%s request failed",

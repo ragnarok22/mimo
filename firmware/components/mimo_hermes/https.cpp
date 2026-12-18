@@ -53,6 +53,8 @@ struct Https {
     for (auto part : body)
       length += part.size();
     if (esp_http_client_set_header(client, "Authorization", bearer.c_str()) != ESP_OK ||
+        (endpoint.session &&
+         esp_http_client_set_header(client, "X-Hermes-Session-Id", endpoint.session) != ESP_OK) ||
         (type && esp_http_client_set_header(client, "Content-Type", type) != ESP_OK) || expired() ||
         esp_http_client_open(client, length) != ESP_OK)
       return 0;

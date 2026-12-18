@@ -49,6 +49,7 @@ class Audio:
 class HermesTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.requests = []
+        self.chat_ids = []
         self.reply = {
             "choices": [
                 {
@@ -100,6 +101,7 @@ class HermesTests(unittest.IsolatedAsyncioTestCase):
         return web.json_response({"data": [{"id": "hermes-agent"}]})
 
     async def stt(self, request):
+        self.assertNotIn("X-Hermes-Session-Id", request.headers)
         self.assertEqual(request.headers["Authorization"], "Bearer audio-key")
         form = await request.multipart()
         file = await form.next()
@@ -112,6 +114,9 @@ class HermesTests(unittest.IsolatedAsyncioTestCase):
         return web.json_response({"text": "Hola"})
 
     async def chat(self, request):
+        session = request.headers["X-Hermes-Session-Id"]
+        self.assertRegex(session, r"^[a-f0-9]{32}$")
+        self.chat_ids.append(session)
         self.assertEqual(request.headers["Authorization"], "Bearer chat-key")
         self.assertEqual(
             await request.json(),
@@ -129,6 +134,7 @@ class HermesTests(unittest.IsolatedAsyncioTestCase):
         return web.json_response(self.reply, status=self.chat_status)
 
     async def tts(self, request):
+        self.assertNotIn("X-Hermes-Session-Id", request.headers)
         self.assertEqual(request.headers["Authorization"], "Bearer audio-key")
         self.assertEqual(
             await request.json(), {"input": "Mango OK", "response_format": "wav"}
@@ -153,6 +159,15 @@ class HermesTests(unittest.IsolatedAsyncioTestCase):
                 frame = await self.frame()
                 if frame[0] == op:
                     return frame
+
+    async def test_follow_up_and_explicit_end(self):
+        for turn in (1, 2, 3):
+            if turn == 3:
+                self.command("F")
+            self.command("S", turn)
+            await self.until("D")
+        self.assertEqual(self.chat_ids[0], self.chat_ids[1])
+        self.assertNotEqual(self.chat_ids[1], self.chat_ids[2])
 
     async def test_full_turn(self):
         self.command("S")
@@ -192,6 +207,7 @@ class HermesTests(unittest.IsolatedAsyncioTestCase):
         self.command("S", 2)
         self.assertEqual(await self.until("D"), ("D", 2, 0))
         self.assertEqual(self.requests, ["stt", "chat", "stt", "chat", "tts"])
+        self.assertNotEqual(*self.chat_ids)
 
     async def test_partial_response_not_spoken(self):
         self.reply["hermes"] = {"partial": True}

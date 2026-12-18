@@ -68,7 +68,10 @@ def pipeline_error(data):
 
 
 class PipelineRun:
-    def __init__(self, run_id, turn, wake):
+    def __init__(self, run_id, turn, wake, conversation_id=None):
+        self.previous_id = conversation_id
+        self.completed_intent = False
+        self.conversation_id = None
         self.id = run_id
         self.turn = turn
         self.wake = wake
@@ -112,6 +115,8 @@ class PipelineRun:
             "input": {"sample_rate": SAMPLE_RATE},
             "timeout": timeout,
         }
+        if self.previous_id:
+            request["conversation_id"] = self.previous_id
         if self.wake:
             request["input"].update(timeout=WAKE_TIMEOUT, audio_seconds_to_buffer=1)
         if pipeline:
@@ -153,8 +158,14 @@ class PipelineRun:
                     data = event.get("data") or {}
                     if kind == "error":
                         if waiting and data.get("code") in QUIET_END:
-                            return None
+                            return
                         raise pipeline_error(data)
+                    if kind in ("run-start", "intent-end"):
+                        output = data if kind == "run-start" else data.get("intent_output")
+                        if isinstance(output, dict):
+                            token = output.get("conversation_id")
+                            if isinstance(token, str) and 0 < len(token) <= 256 and token.isprintable():
+                                self.conversation_id = token
                     if kind == "run-start" and handler is None:
                         output = data.get("tts_output") or {}
                         if output.get("stream_response") is True:
@@ -194,6 +205,7 @@ class PipelineRun:
                         speak(stream_path)
                         started = True
                     elif kind == "intent-end":
+                        self.completed_intent = True
                         if isinstance(data.get("processed_locally"), bool):
                             self.timing.local = data["processed_locally"]
                         complete = not started  # Actions may finish without a spoken reply.

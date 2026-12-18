@@ -4,12 +4,32 @@ import asyncio
 from types import SimpleNamespace
 from unittest.mock import patch
 
+from tests.voice_fixture import AssistFixture, event
 from voice.assist import Assist
 from voice.pipeline import PipelineRun
-from tests.voice_fixture import AssistFixture, event
 
 
 class VoiceTests(AssistFixture):
+    async def test_follow_up_rotates_and_forgets(self):
+        await self.start()
+        for turn, expected in enumerate((None, "first", "rotated", None), 1):
+            if turn == 4:
+                self.command("F")
+            self.command("S", turn)
+            run = await self.next_input("assist_pipeline/run")
+            self.assertEqual(run.get("conversation_id"), expected)
+            rid = run["id"]
+            ws = self.connections[-1]
+            await event(ws, rid, "run-start", conversation_id="first",
+                        runner_data={"stt_binary_handler_id": 42})
+            await event(ws, rid, "stt-end")
+            output = {"conversation_id": "rotated"} if turn == 2 else {}
+            await event(ws, rid, "intent-end", intent_output=output)
+            await event(ws, rid, "run-end")
+            for op in ("T", "M", "M", "D"):
+                await self.frame(op, turn)
+            await self.next_input("unsubscribe_events")
+
     async def test_native_simulator(self):
         async with self.native() as native:
             for _ in range(2):
