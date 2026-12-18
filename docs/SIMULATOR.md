@@ -36,6 +36,16 @@ The number row cancels the timed turn and previews the chosen state. Booting and
 
 ESPHome stores desktop preferences at `~/.esphome/prefs/mimo-simulator.prefs`. For an independent session, run `ESPHOME_PREFDIR="$PWD/.build/preview" make dev`. To restore defaults, close the simulator and move its `.prefs` file aside.
 
+## Choose a voice provider
+
+Use `make dev-live` to load configured profiles without prompts. Set Assist credentials as described below or follow the [Hermes guide](HERMES.md). At least one valid configuration is required. With both configured, open **Settings → connection status** and tap the provider name to switch. The connection indicator follows the selected service.
+
+![Assist and Hermes provider controls in the native simulator](../assets/voice-providers.png)
+
+Mimo remembers the choice on this computer. Switching cancels local recording or playback and disables wake detection until you opt in again. It cannot undo a remote action. Only the selected service connects. If a profile is missing at launch, Mimo uses the first configured profile without overwriting the saved choice.
+
+`make dev-voice` and `make dev-hermes` pin a single service. The offline simulator never reads service credentials. The ESP32 currently offers Assist only.
+
 ## Live desktop voice
 
 For the experimental independent Hermes provider, see [Hermes desktop voice](HERMES.md). Assist remains the default.

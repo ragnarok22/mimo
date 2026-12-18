@@ -3,6 +3,7 @@
 #include "appearance.h"
 #include "esphome/core/log.h"
 #include "esphome/core/preferences.h"
+#include "provider.h"
 #include "settings.h"
 #include "standby.h"
 
@@ -12,6 +13,7 @@ namespace mimo {
 // must be able to restore volume and mute even without the newer records.
 class UserPreferences {
 public:
+  ProviderId preferred = ProviderId::Offline;
   Settings settings;
   Appearance style;
   Locale locale;
@@ -19,6 +21,8 @@ public:
   bool wake_available = false, wake_enabled = false;
 
   void load() {
+    provider_pref_ = record<ProviderId>(0x4D494D06);
+    provider_pref_.load(&preferred);
     dial_pref_ = record<Dial>(0x4D494D05);
     if (!dial_pref_.load(&dial) || dial > Dial::Face)
       dial = Dial::Digital;
@@ -56,6 +60,11 @@ public:
       write(wake_pref_, static_cast<uint8_t>(enabled), "wake preference");
   }
 
+  void prefer(ProviderId id) {
+    if (preferred != id && write(provider_pref_, id, "voice provider"))
+      preferred = id;
+  }
+
   void toggle_language() {
     locale.toggle();
     write(language_pref_, static_cast<uint8_t>(locale.language), "display language");
@@ -87,7 +96,7 @@ private:
     return false;
   }
 
-  Record settings_pref_, wake_pref_, language_pref_, style_pref_, dial_pref_;
+  Record provider_pref_, settings_pref_, wake_pref_, language_pref_, style_pref_, dial_pref_;
   Settings saved_settings_;
   Appearance saved_style_;
   bool persist_wake_ = false;

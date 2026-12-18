@@ -67,6 +67,7 @@ For travel, the optional [Tailscale profile](docs/TAILSCALE.md) runs on the ESP3
 | `make dev` | Build and run the offline native simulator |
 | `make dev-setup` | Preview first boot and the phone page with simulated Wi-Fi and Assist |
 | `make dev-voice` | Run the native simulator with a microphone and Home Assistant Assist |
+| `make dev-live` | [Switch between configured voice providers](docs/SIMULATOR.md#choose-a-voice-provider) |
 | `make dev-hermes` | Run the native simulator with Hermes voice (experimental) |
 | `make voice-check` | List Assist pipelines and configured voice services without activating the microphone |
 | `make test-voice` | Check the live path with loopback Assist and Hermes with virtual audio devices |

@@ -4,6 +4,26 @@
 
 namespace mimo::smoke {
 
+inline void switch_voice(Scenario& s) {
+  s.state(State::Idle, "selected provider connected");
+  if (std::getenv("MIMO_TEST_RESTORE_PROVIDER")) {
+    s.then([] { check(app.provider().id == ProviderId::Hermes, "restore preferred provider"); });
+    return;
+  }
+  s.then([] {
+    check(app.can_switch() && app.provider().id == ProviderId::Assist, "initial provider");
+    app.navigate(Page::Info);
+  });
+  s.page(Page::Info);
+  s.capture("provider-options");
+  s.tap(233, 178);
+  s.state(State::Idle, "new provider connected");
+  s.then([] {
+    check(app.provider().id == ProviderId::Hermes && !app.provider().wake, "new capabilities");
+  });
+  s.capture("provider-selected");
+}
+
 inline void live_voice(Scenario& s, bool wake) {
   s.state(State::Idle, "boot with desktop voice");
   if (app.provider().id == ProviderId::Hermes) {
