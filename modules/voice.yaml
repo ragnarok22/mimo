@@ -3,7 +3,7 @@ esphome:
     - priority: 210
       then:
         - lambda: |-
-            mimo::app.enable_wake_control(true);
+            mimo::app.use_provider({mimo::ProviderId::Assist, true}, true);
             mimo::app.on_command = [](mimo::Command command) {
               mimo::voice_driver.submit(command, *id(assist));
               if (command == mimo::Command::Stop) {

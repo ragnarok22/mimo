@@ -38,15 +38,17 @@ LVGL runs a 16 ms animation timer. Unchanged poses skip redraws; facial updates 
 
 ## Provider boundary
 
-`App::on_command` routes `Start`, `Watch` and `Stop` to the offline simulator, the desktop Assist bridge or the ESP32 Assist component. Providers call `connected`, `listening`, `thinking`, `speaking`, `finished` and `failed` on the main loop. `set_amplitude` takes a normalized level from 0 to 1; without measurements the mouth uses a gentle periodic motion. Audio-task callbacks should hand off values to the main loop before touching the UI.
+`App::on_command` routes `Start`, `Watch` and `Stop` to the offline simulator, the desktop voice bridge or the ESP32 Assist component. Providers call `connected`, `listening`, `thinking`, `speaking`, `finished` and `failed` on the main loop. `set_amplitude` takes a normalized level from 0 to 1; without measurements the mouth uses a gentle periodic motion. Audio-task callbacks should hand off values to the main loop before touching the UI.
 
 The simulator generates syllables and pauses. Hardware uses the direct ESPHome `speaker` path. A pipeline end can precede the last audio samples, so `modules/voice.yaml` observes the component until it stops running. `on_settings` wires panel brightness, software microphone mute and DAC volume. All ESP32 pins, credentials, codecs and network services are outside the host build.
 
-## Desktop Assist bridge
+Desktop adapters implement [VoiceProvider](../voice/provider.py). Each declares a stable ID and wake capability, maintains its own connection and supplies a turn coroutine. The common dispatcher handles volume, cancellation, end of stream and wake rejection before a microphone can open. The [display profile](../components/mimo/provider.h) maps IDs to labels. Firmware binds its own profile at boot and keeps ESPHome out of desktop builds.
+
+## Desktop voice bridge
 
 `make dev-voice` launches the same simulator executable through `voice/__main__.py`. A private inherited socket pair connects the two processes. Without that descriptor the simulator runs its offline provider. Neither mode changes the firmware.
 
-- `simulator/assist-bridge.h` polls on the LVGL thread. Each three-byte frame contains an operation, turn number and value. Start, watch, stop and volume travel to the helper. A listening event promotes the existing watch to a conversation. The device driver queues a manual start until the previous microphone stream stops. Connection, thinking, playback level, completion and error travel back. The turn number rejects old events after cancellation.
+- `simulator/voice-bridge.h` polls on the LVGL thread. Each three-byte frame contains an operation, turn number and value. Start, watch, stop and volume travel to the helper. A listening event promotes the existing watch to a conversation. The device driver queues a manual start until the previous microphone stream stops. Connection, thinking, playback level, completion and error travel back. The turn number rejects old events after cancellation.
 - `voice/transport.py` validates configuration, authenticates the WebSocket, lists pipelines and streams up to 16 MiB per TTS response. Only same-origin TTS proxy URLs are accepted. Redirects are disabled.
 - `voice/assist.py` coordinates reconnects, desktop commands, the active turn and playback. It assigns increasing request IDs and reserves the following ID for unsubscription.
 - `voice/pipeline.py` owns a single run's bounded queue, wake and capture deadlines, PCM framing and ordered Assist events. Each PCM chunk is mono 16 kHz signed audio prefixed by the run's binary handler. Cancellation closes the audio device and retires the active run.
@@ -57,7 +59,7 @@ The simulator generates syllables and pauses. Hardware uses the direct ESPHome `
 ## Desktop Hermes prototype
 
 `make dev-hermes` selects an alternative helper on the same inherited socket.
-It keeps the Assist bridge frame protocol and desktop audio driver; only the
+It shares the voice bridge frame protocol and desktop audio driver; only the
 provider label and wake availability differ. `voice/hermes.py` owns bounded
 capture, remote STT, a non-streaming Hermes chat turn and remote TTS. No
 Home Assistant service or Kodor process is required. See [Hermes](HERMES.md)

@@ -7,6 +7,7 @@ from contextlib import aclosing
 import aiohttp
 import miniaudio
 
+from .provider import Profile, ProviderId, VoiceProvider
 from .pipeline import PipelineRun, RunRejected
 from .transport import Config, VoiceError, connection, download, list_pipelines, speech_chunks
 
@@ -16,14 +17,13 @@ __all__ = ["Assist", "Config", "VoiceError", "download", "list_pipelines"]
 LOG = logging.getLogger("mimo")
 
 
-class Assist:
+class Assist(VoiceProvider):
+    profile = Profile(ProviderId.ASSIST, wake=True)
+
     def __init__(self, config, audio, emit):
+        super().__init__(audio, emit)
         self.config = config
-        self.audio = audio
-        self.emit = emit
         self.ws = None
-        self.task = None
-        self.active = None
         self.run_id = 0
 
     async def connect(self):
@@ -58,33 +58,14 @@ class Assist:
             self.emit("-")
             await self.stop()
 
-    async def stop(self):
-        if self.task:
-            task, self.task = self.task, None
-            # A queued task can be cancelled before its finally block ever runs.
-            self.active = None
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+    @property
+    def ready(self):
+        return self.ws is not None and not self.ws.closed
 
-    async def controls(self, reader):
-        while True:
-            try:
-                op, turn, value = await reader.readexactly(3)
-            except (asyncio.IncompleteReadError, ConnectionError):
-                return
-            if op in (ord("S"), ord("W")):
-                await self.stop()
-                if not self.ws or self.ws.closed:
-                    self.emit("-")
-                    continue
-                self.audio.volume(value)
-                self.run_id += 2  # Reserve the next id for unsubscribe_events.
-                self.active = PipelineRun(self.run_id, turn, op == ord("W"))
-                self.task = asyncio.create_task(self._turn(self.ws, self.active))
-            elif op == ord("X") and self.active and self.active.turn == turn:
-                await self.stop()
-            elif op == ord("V"):
-                self.audio.volume(value)
+    def begin(self, turn, watch):
+        self.run_id += 2  # Reserve the next id for unsubscribe_events.
+        self.active = PipelineRun(self.run_id, turn, watch)
+        return self._turn(self.ws, self.active)
 
     async def _turn(self, ws, run):
         def level(value):

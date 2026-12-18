@@ -6,9 +6,9 @@ namespace mimo::smoke {
 
 inline void live_voice(Scenario& s, bool wake) {
   s.state(State::Idle, "boot with desktop voice");
-  if (assist_bridge.is_hermes()) {
+  if (app.provider().id == ProviderId::Hermes) {
     s.then([] {
-      check(std::string_view(app.provider) == "Hermes", "Hermes provider label");
+      check(std::string_view(app.provider().label()) == "Hermes", "Hermes provider label");
       check(!app.wake_enabled(), "Hermes wake unavailable");
     });
     s.key(SDLK_w);
