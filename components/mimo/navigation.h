@@ -6,7 +6,7 @@
 
 namespace mimo {
 
-enum class Page { Face, Settings, Info, Style, Metrics };
+enum class Page { Face, Settings, Info, Style, Metrics, Clock };
 
 class Navigation {
 public:
@@ -24,7 +24,7 @@ public:
       return false;
     page_ = page;
     // Keep the outgoing detail visible until it has slid out of view.
-    if (page == Page::Style || page == Page::Info || page == Page::Metrics)
+    if (position(page) == 2 * width)
       detail_ = page;
     start_ = now;
     from_ = offset_;

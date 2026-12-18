@@ -2,6 +2,7 @@ packages:
   board: !include ../boards/waveshare-175c.yaml
   audio: !include audio.yaml
   voice: !include voice.yaml
+  clock: !include clock.yaml
   standby: !include standby.yaml
   display: !include display.yaml
 

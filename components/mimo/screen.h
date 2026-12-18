@@ -1,5 +1,6 @@
 #pragma once
 
+#include "clock-view.h"
 #include "esphome/core/helpers.h"
 #include "metrics-view.h"
 #include "settings-view.h"
@@ -21,6 +22,8 @@ public:
       : prefs_(prefs), assistant_(assistant), standby_(standby), metrics_(metrics) {}
 
   Navigation navigation;
+  ClockEditor clock_editor;
+  ClockSample sample;
 
   lv_obj_t* begin(lv_obj_t* stage) {
     animation_.seed(esphome::random_uint32());
@@ -119,7 +122,10 @@ public:
       if (std::abs(dx) >= Navigation::width)
         continue;
       const Paint p(layer, dx);
-      if (page == Page::Metrics)
+      if (page == Page::Clock)
+        ClockView::draw(p, clock_editor.draft, sample.at(clock_editor.draft), prefs_.locale,
+                        lv_color_hsv_to_rgb(prefs_.style.hue(), 55, 100));
+      else if (page == Page::Metrics)
         MetricsView::draw(p, metrics_, prefs_.locale);
       else if (page == Page::Style)
         StyleView::draw(p, prefs_.style, prefs_.settings, prefs_.dial, prefs_.locale);

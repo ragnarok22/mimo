@@ -1,6 +1,7 @@
 #pragma once
 
 #include "language.h"
+#include "local-clock.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -11,15 +12,6 @@
 namespace mimo {
 
 enum class Dial : uint8_t { Digital, Analog, Face };
-
-struct Clock {
-  int hour = -1, minute = 0, day = 0, month = 0;
-  bool valid() const {
-    return hour >= 0 && hour < 24 && minute >= 0 && minute < 60 && day >= 1 && day <= 31 &&
-           month >= 1 && month <= 12;
-  }
-  bool operator==(const Clock&) const = default;
-};
 
 struct Countdown {
   unsigned remaining = 0, total = 0, count = 0;

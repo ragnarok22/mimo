@@ -47,6 +47,12 @@ These steps install the personal profile. For a device you plan to give someone,
 6. Tap the idle face or press BOOT once to start push-to-talk. The pipeline detects the end of speech. Tap or press again to interrupt. Software mute blocks starts and mutes the ESPHome microphone.
 7. Run `make ota HOST=mimo.local` for later updates. [Encrypted OTA](https://esphome.io/components/ota/esphome/) uses the same key as the native API. Use an IP address if mDNS is unavailable. `make logs PORT= HOST=mimo.local` forces network logs.
 
+## Time without Assist
+
+All three firmware profiles share one [SNTP source](../modules/clock.yaml). The default server is `pool.ntp.org`. To use a local server, override `mimo_ntp_server` under `substitutions` in the top-level YAML before building. The paired Home Assistant time source remains available on an isolated LAN.
+
+After a cold boot, the device needs a valid time source. Once synchronized the system clock continues through network and voice outages. [Choose a time zone](SIMULATOR.md#time-zone) on the device. Automatic mode uses the build system's zone until Home Assistant supplies one. The public build starts in UTC.
+
 ## Physical checks still required
 
 - Confirm flash capacity, PSRAM detection, cold boot, USB enumeration and the I²C device addresses.

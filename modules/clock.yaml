@@ -1,0 +1,19 @@
+# SNTP and the optional Assist time source share the system UTC clock.
+substitutions:
+  mimo_ntp_server: pool.ntp.org
+
+time:
+  - platform: sntp
+    id: network_clock
+    servers: ["${mimo_ntp_server}"]
+    # Leave the platform's automatic zone alone. A fixed display offset is local to Mimo.
+    timezone: ""
+
+interval:
+  - interval: 1s
+    then:
+      - lambda: |-
+          const auto local = id(network_clock).now();
+          if (local.is_valid())
+            mimo::app.sync_clock(local.timestamp, {local.hour, local.minute, local.day_of_month,
+                                                   local.month, local.year});

@@ -17,6 +17,14 @@ inline void offline(Scenario& s) {
   s.tap(233, 400);
   s.page(Page::Info);
   s.capture("info");
+  s.tap(308, 112);
+  s.page(Page::Clock);
+  for (int i = 0; i < 3; ++i)
+    s.tap(104, 240);
+  s.capture("clock-zone");
+  s.tap(233, 370);
+  s.page(Page::Info);
+  s.then([] { check(app.zone().quarters == -12, "save UTC-03:00"); });
   s.drag(90, 360, 233);
   s.page(Page::Face);
 

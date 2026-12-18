@@ -1,7 +1,7 @@
-# A factory image learns local time from the paired Home Assistant.
+# Preserve LAN time sync and the automatic time zone when Home Assistant is paired.
 time:
   - platform: homeassistant
-    id: local_clock
+    id: assist_clock
 
 api:
   actions:
@@ -18,7 +18,4 @@ interval:
   - interval: 1s
     then:
       - lambda: |-
-          auto local = id(local_clock).now();
-          if (local.is_valid())
-            mimo::app.standby.set_time({local.hour, local.minute, local.day_of_month, local.month});
           mimo::app.standby.set_timer(mimo::Countdown::next(id(assist).get_timers()));

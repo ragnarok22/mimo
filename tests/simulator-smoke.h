@@ -16,6 +16,7 @@ inline void run(esphome::sdl::Sdl* display) {
     check(app.style().theme == Theme::Pixy && app.style().selected == 3 &&
               app.style().hues[3] < 100,
           "restore theme and custom hue");
+    check(app.zone().quarters == -12, "restore UTC-03:00");
     check(app.dial() == Dial::Analog, "restore standby clock");
     ESP_LOGI("smoke", "Restart check passed");
     std::exit(0);
