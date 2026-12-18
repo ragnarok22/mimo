@@ -4,6 +4,7 @@ esphome:
       then:
         - lambda: |-
             mimo::app.use_provider({mimo::ProviderId::Assist, true}, true);
+            mimo::app.on_forget = [] { id(assist).reset_conversation_id(); };
             mimo::app.on_command = [](mimo::Command command) {
               mimo::voice_driver.submit(command, *id(assist));
               if (command == mimo::Command::Stop) {
@@ -17,6 +18,9 @@ voice_assistant:
   microphone: mic
   speaker: output_speaker
   use_wake_word: false
+  # The shared idle timer clears context after playback. Keep the native
+  # fallback longer than a wake subscription plus the active voice turn.
+  conversation_timeout: 1h
   noise_suppression_level: 2
   on_client_connected:
     - lambda: mimo::app.connected(true);

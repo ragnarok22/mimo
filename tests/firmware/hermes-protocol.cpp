@@ -22,10 +22,17 @@ struct Fixture {
   std::string audio = std::string(48000, 'a');
   int calls = 0, cancel = 0;
 
-  bool run() { return profile.run(job, *this); }
+  bool run() {
+    std::strcpy(job.session, "session");
+    return profile.run(job, *this);
+  }
 
   size_t request(Endpoint ep, std::string_view path, const char* type, const Body& body,
                  std::string_view accept, uint8_t* out, size_t capacity) {
+    if (path == "/chat/completions")
+      assert(ep.session && ep.session == "session"sv);
+    else
+      assert(!ep.session);
     const bool chat = path == "/models" || path == "/chat/completions";
     assert(ep.url == (chat ? "https://chat.invalid/v1"sv : "https://audio.invalid/v1"sv));
     assert(ep.key == (chat ? "one"sv : "two"sv));

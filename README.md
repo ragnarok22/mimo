@@ -37,6 +37,10 @@ then run `make dev-hermes` on the Mac. For a standalone board, build the
 [personal Hermes firmware](docs/HERMES.md#esp32-personal-profile). Both use
 push-to-talk and can run with Home Assistant offline.
 
+## Follow-up questions
+
+Assist and Hermes can [continue a conversation](docs/SIMULATOR.md#conversation-memory) on the desktop and ESP32. Tap again to ask a follow-up, or choose **End chat** to start fresh. The default idle timeout is two minutes.
+
 ## Set up a new Mimo
 
 For a bare **Waveshare ESP32-S3-Touch-AMOLED-1.75C**, open the USB installer in [English](https://ragnarok22.github.io/mimo/) or [Spanish](https://ragnarok22.github.io/mimo/es/) on desktop Chrome or Edge. The experimental [factory install](docs/SETUP.md#install-from-the-browser) erases the entire device.

@@ -18,17 +18,26 @@ public:
         protocol_{{chat_url, chat_key}, {audio_url, audio_key}, model} {}
 
   void setup() override;
+  void forget() { fresh_ = true; }
   void start() { turn_.start(); }
   void stop() { turn_.stop(); }
   template <class App> void tick(App& app, bool ready, uint32_t now) {
     if (worker_)
-      turn_.tick(app, ready, now, [this] { xTaskNotifyGive(worker_); });
+      turn_.tick(app, ready, now, [this] {
+        // No live worker owns this job until notification.
+        if (turn_.job.size && fresh_) {
+          turn_.job.session[0] = 0;
+          fresh_ = false;
+        }
+        xTaskNotifyGive(worker_);
+      });
   }
 
 private:
   microphone::Microphone* mic_;
   Turn<microphone::Microphone, speaker::Speaker> turn_;
   Protocol protocol_;
+  bool fresh_ = true;
   TaskHandle_t worker_ = nullptr;
   static void work(void* context);
 };

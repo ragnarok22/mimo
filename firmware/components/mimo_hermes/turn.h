@@ -13,6 +13,7 @@ struct Job {
   uint8_t* data = nullptr;
   size_t size = 0; // zero on submission is a model probe
   std::atomic<bool> cancelled{false};
+  char session[33]{};
   std::atomic<Stage> stage{Stage::Started};
 };
 

@@ -1,3 +1,6 @@
+substitutions:
+  mimo_conversation_seconds: "120"
+
 esphome:
   includes:
     - components/mimo
@@ -11,6 +14,8 @@ esphome:
       then:
         - lambda: |-
             mimo::Paint::set_fallbacks(id(latin_small).get_lv_font(), id(latin_body).get_lv_font(), id(latin_title).get_lv_font());
+            static_assert(${mimo_conversation_seconds} >= 0 && ${mimo_conversation_seconds} <= 1800);
+            mimo::app.conversation.timeout_ms = ${mimo_conversation_seconds} * 1000U;
             mimo::app.begin(id(stage));
 
 # LVGL's built-in Montserrat covers ASCII. Compile only the missing Spanish glyphs.

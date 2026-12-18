@@ -54,6 +54,8 @@ public:
     send_frame(cmd == Command::Watch ? 'W' : 'S', app.settings().volume);
   }
 
+  void forget() { send_frame('F', 0); }
+
   void volume(uint8_t value) { send_frame('V', value); }
 
   void poll() {

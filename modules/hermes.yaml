@@ -22,6 +22,7 @@ esphome:
       then:
         - lambda: |-
             mimo::app.use_provider({mimo::ProviderId::Hermes, false});
+            mimo::app.on_forget = [] { id(hermes_voice).forget(); };
             mimo::app.on_command = [](mimo::Command command) {
               if (command == mimo::Command::Start) id(hermes_voice).start();
               if (command == mimo::Command::Stop) {

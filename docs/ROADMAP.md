@@ -41,7 +41,7 @@ The desktop simulator can switch between Assist and Hermes. The ESP32 uses a ded
 - [x] [#21](https://github.com/ragnarok22/mimo/pull/21) Sync over SNTP and set a time zone independently of Assist.
 - [x] [#22](https://github.com/ragnarok22/mimo/pull/22) Add local timers, daily alarms and chimes.
 - [x] Implement [direct Hermes push-to-talk on ESP32](HERMES.md#esp32-personal-profile). The hardware acceptance test remains open below.
-- [ ] **Support follow-up questions.** Preserve conversation context across turns and let the user end the session.
+- [x] [Support follow-up questions](SIMULATOR.md#conversation-memory). Retain a temporary provider session across turns, with a visible end control and configurable expiry. Verify continuity with live agents on the board.
 
 ## January 2027 · First hardware milestone
 

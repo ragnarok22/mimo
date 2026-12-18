@@ -27,6 +27,7 @@ class VoiceProvider(ABC):
         self.task = None
         self.active = None
         self._turn_id = None
+        self.conversation_id = None
 
     @abstractmethod
     async def connect(self):
@@ -52,8 +53,9 @@ class VoiceProvider(ABC):
     async def command(self, op: int, turn: int, value: int):
         if op == ord("V"):
             self.audio.volume(min(100, value))
-        elif op == ord("X") and turn == self._turn_id:
+        elif op == ord("F") or (op == ord("X") and turn == self._turn_id):
             await self.stop()
+            self.conversation_id = None
         elif op in (ord("S"), ord("W")):
             watch = op == ord("W")
             if watch and not self.profile.wake:

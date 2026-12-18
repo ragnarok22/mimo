@@ -83,7 +83,7 @@ public:
     }
   }
 
-  void refresh(uint32_t now) {
+  void refresh(uint32_t now, bool chat) {
     if (navigation.page() == Page::Metrics && now - metrics_refresh_ >= 1000) {
       metrics_refresh_ = now;
       redraw();
@@ -96,6 +96,11 @@ public:
     const bool changed = animation_.update(state, now, motion * 0.01f, level);
     const bool clock = state == State::Sleeping && prefs_.dial != Dial::Face;
     const bool fade = standby_.update(now, clock);
+    const bool show_end = chat && state == State::Idle && standby_.mix == 0;
+    if (show_end != show_end_) {
+      show_end_ = show_end;
+      redraw();
+    }
     if (fade || standby_.ringing != ringing_ || assistant_.watching() != indicator_) {
       ringing_ = standby_.ringing;
       indicator_ = assistant_.watching();
@@ -159,8 +164,14 @@ private:
     if (mix > 0 && mix < 1)
       face.pill(233, 233, 466, 466, lv_color_black(),
                 std::lround(255 * (1 - std::abs(2 * mix - 1))), 0, nullptr, 0);
+    if (show_end_) {
+      face.pill(233, 410, 182, 46, lv_color_hex(0x132831));
+      face.text(142, 410, 182, prefs_.locale("End chat", "Finalizar chat"), lv_color_hex(0x63f1eb),
+                &lv_font_montserrat_16);
+    }
     if (assistant_.watching())
-      face.pill(233 + standby_.dx(), 387 + standby_.dy(), 10, 10, lv_color_hex(0xffac70));
+      face.pill(233 + standby_.dx(), (show_end_ ? 374 : 387) + standby_.dy(), 10, 10,
+                lv_color_hex(0xffac70));
   }
 
   const UserPreferences& prefs_;
@@ -171,6 +182,7 @@ private:
   lv_obj_t* surface_ = nullptr;
   Animation animation_;
   float amplitude_ = -1;
+  bool show_end_ = false;
   bool indicator_ = false, ringing_ = false;
   int orb_drift_ = 0;
   uint32_t setup_frame_ = 0, metrics_refresh_ = 0;

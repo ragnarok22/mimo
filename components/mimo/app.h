@@ -1,6 +1,7 @@
 #pragma once
 
 #include "chime.h"
+#include "conversation.h"
 #include "provider-options.h"
 #include "screen.h"
 #include "voice-driver.h"
@@ -13,6 +14,8 @@ namespace mimo {
 // handlers do not start voice sessions or write to flash.
 class App {
 public:
+  Conversation conversation;
+  void (*on_forget)() = nullptr;
   void (*on_reset)() = nullptr;
   void (*on_restart)() = nullptr;
   void (*on_command)(Command) = nullptr;
@@ -113,6 +116,8 @@ public:
   }
 
   void connected(bool online) {
+    if (!online && conversation.open())
+      forget();
     metrics.connection(online);
     if (setup_.connection(online)) {
       if (online && setup_.profiles.available && !setup_.demo)
@@ -141,12 +146,18 @@ public:
   void speaking() { assistant_.progress(State::Speaking, lv_tick_get()); }
   void finished() {
     metrics.finish(lv_tick_get());
-    if (assistant_.active())
+    if (assistant_.active()) {
       screen_.acknowledge();
+      if (on_forget) {
+        conversation.complete(lv_tick_get());
+        screen_.redraw();
+      }
+    }
     assistant_.stop_watch(lv_tick_get());
     assistant_.progress(State::Idle, lv_tick_get());
   }
   void failed() {
+    forget();
     if (watching() || assistant_.active())
       metrics.fail();
     if (watching()) {
@@ -222,6 +233,21 @@ private:
     screen_.redraw();
   }
 
+  void forget() {
+    conversation.clear();
+    if (on_forget)
+      on_forget();
+    screen_.redraw();
+  }
+
+  void end_conversation(uint32_t now) {
+    // A wake subscription may already have sent the previous ID to Assist.
+    if (watching())
+      dispatch(assistant_.stop_watch(now));
+    else
+      forget();
+  }
+
   void dispatch(Command command) {
     if (command == Command::Start)
       metrics.start(lv_tick_get());
@@ -229,6 +255,8 @@ private:
       metrics.cancel();
     if (on_command && command != Command::None)
       on_command(command);
+    if (command == Command::Stop)
+      forget();
   }
 
   void apply() {
@@ -247,6 +275,8 @@ private:
       screen_.refresh_setup(now, setup_.step, setup_input_.holding());
       return;
     }
+    if (!assistant_.active() && conversation.expired(now) && !controls_.down())
+      end_conversation(now);
     if (tools.tick(now, standby)) {
       controls_.cancel();
       if (assistant_.active())
@@ -261,7 +291,7 @@ private:
         nav.go(Page::Face, now);
       apply();
     }
-    screen_.refresh(now);
+    screen_.refresh(now, conversation.open());
   }
 
   void handle(lv_event_t* event) {
@@ -301,6 +331,8 @@ private:
     case Action::None:
       return;
     case Action::Talk:
+      if (state() == State::Idle && conversation.open() && Conversation::hit(x, y))
+        return end_conversation(lv_tick_get());
       return tap();
     case Action::Home:
       return navigate(Page::Face);
@@ -364,6 +396,8 @@ private:
       break;
     case Action::Mute:
       s.muted = !s.muted;
+      if (s.muted && conversation.open() && !assistant_.active() && !watching())
+        forget();
       dispatch(assistant_.mute(s.muted, lv_tick_get()));
       apply();
       break;

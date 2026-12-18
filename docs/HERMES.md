@@ -89,7 +89,10 @@ image is lost. Credentials are never entered on the phone page.
 The connection indicator confirms Wi-Fi, a valid clock and an authenticated model
 lookup. Audio services are first exercised when you speak. Tap the face or press
 BOOT once, speak and pause. Tap again to interrupt. Mute and local time alerts
-also stop a turn. There is no wake-word capture or conversation history in this profile.
+also stop a turn. Wake detection stays off. [Follow-up questions](SIMULATOR.md#conversation-memory) use
+the same temporary `X-Hermes-Session-Id` on authenticated chat requests. Enable
+`API_SERVER_KEY` and session storage on a Hermes server that supports this header.
+Audio and model discovery requests never carry the session ID.
 
 - The mic records mono 16 kHz. Six consecutive 20 ms frames must meet
   `hermes_speech_threshold` (RMS amplitude, default 400). Adjust this and

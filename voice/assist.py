@@ -62,6 +62,7 @@ class Assist(VoiceProvider):
                     self.active.accept(frame.json())
         finally:
             self.ws = None
+            self.conversation_id = None
             self.emit("-")
             await self.stop()
 
@@ -71,7 +72,7 @@ class Assist(VoiceProvider):
 
     def begin(self, turn, watch):
         self.run_id += 2  # Reserve the next id for unsubscribe_events.
-        self.active = PipelineRun(self.run_id, turn, watch)
+        self.active = PipelineRun(self.run_id, turn, watch, self.conversation_id)
         return self._turn(self.ws, self.active)
 
     async def _turn(self, ws, run):
@@ -95,6 +96,8 @@ class Assist(VoiceProvider):
                     tasks.create_task(play(path))
 
                 await run.run(ws, self.config.pipeline, self.audio, self.emit, speak)
+            if self.active is run and run.completed_intent:
+                self.conversation_id = run.conversation_id
             run.timing.report()
             self.emit("D", run.turn)
         except* (
@@ -107,6 +110,7 @@ class Assist(VoiceProvider):
             ValueError,
             RuntimeError,
         ) as errors:
+            self.conversation_id = None
             exc = errors.exceptions[0]
             if isinstance(exc, VoiceError):
                 rejected = isinstance(exc, RunRejected)

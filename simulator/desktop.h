@@ -100,6 +100,7 @@ inline void start_simulator(esphome::sdl::Sdl* panel, lv_obj_t* stage, lv_obj_t*
 
   if (voice_bridge.attach([](ProviderId id) { voice_bridge.select(id); })) {
     app.on_command = [](Command command) { voice_bridge.command(command); };
+    app.on_forget = [] { voice_bridge.forget(); };
     app.on_settings = [](const Settings& settings, bool) { voice_bridge.volume(settings.volume); };
     lv_timer_create([](lv_timer_t*) { voice_bridge.poll(); }, 10, nullptr);
     panel->add_key_listener(SDLK_w, [](bool down) {

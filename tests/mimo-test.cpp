@@ -1,3 +1,4 @@
+#include "mimo/conversation.h"
 #include "mimo/voice-driver.h"
 #include <cassert>
 #include <cstdio>
@@ -118,6 +119,14 @@ static void microphone_handoff() {
 }
 
 int main() {
+  Conversation chat;
+  assert(!chat.open());
+  chat.complete(UINT32_MAX - 500);
+  assert(!chat.expired(119498) && chat.expired(119499));
+  chat.complete(120000);
+  assert(!chat.expired(120001));
+  chat.clear();
+  assert(!chat.open() && !chat.expired(500000));
   interaction();
   privacy_and_sleep();
   wake_word();

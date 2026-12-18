@@ -55,6 +55,12 @@ The simulator generates syllables and pauses. Hardware uses the direct ESPHome `
 
 Desktop adapters implement [VoiceProvider](../voice/provider.py). Each declares a stable ID and wake capability, maintains its own connection and supplies a turn coroutine. The common dispatcher handles volume, cancellation, end of stream and wake rejection before a microphone can open. The [display profile](../components/mimo/provider.h) maps IDs to labels. Firmware binds its own profile at boot and keeps ESPHome out of desktop builds.
 
+## Conversation ownership
+
+`Conversation` tracks the idle window on the LVGL loop across both platforms. A successful turn starts the window after playback. A wake-only timeout never extends it. Ending or expiring a session also retires an armed wake subscription, since the old identifier may already be on the server. The next subscription obeys the existing wake preference.
+
+The desktop bridge sends an `F` frame to release provider context. Assist takes the identifier from `run-start` or the final `intent_output` and commits it only after a clean run and audio drain. The board uses ESPHome's native Assist ID and reset method. Hermes generates a random 128-bit session ID for the chat endpoint only. The ESP32 worker rotates it when the next recording takes ownership of the job. Neither platform stores a transcript locally.
+
 ## Desktop voice bridge
 
 `make dev-voice` launches the same simulator executable through `voice/__main__.py`. A private inherited socket pair connects the two processes. Without that descriptor the simulator runs its offline provider. Neither mode changes the firmware.
