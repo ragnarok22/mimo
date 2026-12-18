@@ -147,8 +147,7 @@ int main() {
     assert(d.voice.job.stream.append({pcm.data(), 4097}, [] { return false; }));
     d.tick();
     assert(!d.out.bytes && !d.speaking_count);
-    assert(d.voice.job.stream.append({pcm.data() + 4097, pcm.size() - 4097},
-                                     [] { return false; }));
+    assert(d.voice.job.stream.append({pcm.data() + 4097, pcm.size() - 4097}, [] { return false; }));
     d.tick();
     assert(d.now - start == 40 && d.out.bytes && d.speaking_count == 1);
     assert(d.voice.job.stage == Stage::Answered && !d.out.draining);

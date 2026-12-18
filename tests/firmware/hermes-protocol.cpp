@@ -29,7 +29,8 @@ struct Fixture {
   }
 
   size_t request(Endpoint ep, std::string_view path, const char* type, const Body& body,
-                 std::string_view accept, uint8_t* out, size_t capacity, PcmStream* stream = nullptr) {
+                 std::string_view accept, uint8_t* out, size_t capacity,
+                 PcmStream* stream = nullptr) {
     if (path == "/chat/completions")
       assert(ep.session && ep.session == "session"sv);
     else

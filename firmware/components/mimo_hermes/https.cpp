@@ -29,7 +29,8 @@ struct Media {
 struct Https {
   const std::atomic<bool>& cancelled;
   size_t request(Endpoint endpoint, const char* path, const char* type, const Body& body,
-                 const char* expected, uint8_t* out, size_t capacity, PcmStream* stream = nullptr) const {
+                 const char* expected, uint8_t* out, size_t capacity,
+                 PcmStream* stream = nullptr) const {
     auto deadline = esp_timer_get_time() + 60000000;
     const auto expired = [&] { return cancelled || esp_timer_get_time() >= deadline; };
     const auto url = std::string(endpoint.url) + path;
