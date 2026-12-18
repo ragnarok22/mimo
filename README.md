@@ -46,6 +46,10 @@ A pre-flashed unit greets you with **“Hi, I’m Mimo”**. Scan its QR to join
 
 See the [setup guide](docs/SETUP.md) for the phone page, pairing, reset and the separate USB image for sharing.
 
+## Clock, timers and alarms
+
+Open **Settings → connection status → Clock** to [set the time zone, run up to three local timers and manage three daily alarms](docs/SIMULATOR.md#local-timers-and-alarms). These work independently of voice. The device can synchronize time via SNTP.
+
 ## Display language
 
 Tap **ES** beside the QR code or in Settings for Spanish. Tap **EN** for English, the default. Mimo remembers this choice. The phone page follows your browser and the spoken language follows your Assist pipeline.

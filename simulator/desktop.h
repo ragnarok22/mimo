@@ -1,5 +1,6 @@
 #pragma once
 
+#include "desktop-chime.h"
 #include "esphome/components/sdl/sdl_esphome.h"
 #include "mimo/app.h"
 #include "setup-preview.h"
@@ -63,6 +64,12 @@ inline void simulate(lv_timer_t*) {
 
 inline void start_simulator(esphome::sdl::Sdl* panel, lv_obj_t* stage, lv_obj_t* qr) {
   app.device = nullptr;
+  lv_timer_create(
+      [](lv_timer_t*) {
+        static DesktopChime chime;
+        chime.tick(app.alert_sound(), app.settings().volume, lv_tick_get());
+      },
+      80, nullptr);
   lv_timer_create(
       [](lv_timer_t*) {
         struct rusage usage{};

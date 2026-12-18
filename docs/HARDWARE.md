@@ -58,4 +58,5 @@ After a cold boot, the device needs a valid time source. Once synchronized the s
 - Confirm flash capacity, PSRAM detection, cold boot, USB enumeration and the I²C device addresses.
 - Verify black level, colors, centered edges, brightness control, touch direction and swipe recognition across the full circle.
 - Test actual capture level and channel, speaker output, clock handoff, interruption, voice errors, reconnection and long-turn stability with Home Assistant.
+- Test the local chime at low volume, including a timer ending during capture, wake detection or playback. Verify dismissal releases the speaker and voice can start again.
 - Check amplifier standby, USB status, sleep/wake, settings after power loss, captive provisioning and encrypted OTA. Measure frame pacing and memory while streaming before tuning.

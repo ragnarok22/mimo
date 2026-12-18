@@ -40,6 +40,13 @@ LVGL runs a 16 ms animation timer. Unchanged poses skip redraws; facial updates 
 
 The platform supplies a UTC timestamp and local calendar through `App::sync_clock`. The simulator reads its host clock. [Firmware](../modules/clock.yaml) reads the ESPHome system clock, which SNTP and Home Assistant can both synchronize. `ClockSample` applies the user's quarter-hour offset with UTC calendar arithmetic. `ClockEditor` keeps changes in a draft until Save. A separate preference record preserves the existing standby dial and settings.
 
+### Local reminders
+
+- `schedule.h` owns relative timers, daily alarms and snoozes. Timers subtract unsigned tick deltas across wraparound. Alarms use local calendar minutes and suppress duplicates on the same date during a session.
+- `schedule-editor.h` interprets taps. `time-tools.h` coordinates edits, preferences and the earliest local or remote countdown. `schedule-view.h` renders the controls and alerts.
+- A local alert takes priority over voice. `chime.h` supplies 16 kHz mono samples. The firmware waits for Assist to release the speaker and retries partial writes. The simulator uses a separate SDL output device only during an audible alert.
+- The eight-byte preference record holds three daily times, an enable mask and the sound choice. Timer ticks, audio playback and snoozes do not write to flash.
+
 ## Provider boundary
 
 `App::on_command` routes `Start`, `Watch` and `Stop` to the offline simulator, the desktop voice bridge or the ESP32 Assist component. Providers call `connected`, `listening`, `thinking`, `speaking`, `finished` and `failed` on the main loop. `set_amplitude` takes a normalized level from 0 to 1; without measurements the mouth uses a gentle periodic motion. Audio-task callbacks should hand off values to the main loop before touching the UI.
