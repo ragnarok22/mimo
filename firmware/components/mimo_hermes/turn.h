@@ -7,6 +7,7 @@ namespace esphome::mimo_hermes {
 
 // Single outstanding request. The worker publishes progress atomically and
 // relinquishes the buffer only on Success or Failure, including after cancel.
+// During speech, the worker and main loop share only the SPSC playback queue.
 enum class Stage { Started, Recognized, Answered, Success, Failure };
 
 struct Job {
@@ -15,6 +16,7 @@ struct Job {
   std::atomic<bool> cancelled{false};
   char session[33]{};
   std::atomic<Stage> stage{Stage::Started};
+  PcmStream stream{};
 };
 
 // Main loop only. Mic callbacks and HTTP work never call into LVGL.
@@ -32,8 +34,10 @@ public:
     pending_ = false;
     if (phase_ == Recording)
       mic_->stop();
-    if (phase_ == Playback)
+    if (speaking_) {
       speaker_->stop();
+      speaking_ = false;
+    }
     if (phase_ == Request || phase_ == Probe) {
       job.cancelled = true;
       return;
@@ -81,6 +85,7 @@ public:
         return;
       }
       if (stage == Stage::Failure) {
+        stop();
         phase_ = Idle;
         app.failed();
         online_ = false;
@@ -98,13 +103,16 @@ public:
         app.mark(Mark::Synthesis);
       }
       progress_ = stage;
-      if (!done)
-        return;
-      app.mark(Mark::Synthesized);
-      app.speaking();
-      phase_ = Playback;
-      cursor_ = 0;
-      since_ = now;
+      if (!speaking_) {
+        if (!done && (stage < Stage::Answered || job.stream.available() < prebuffer_bytes))
+          return;
+        app.mark(Mark::Synthesized);
+        app.speaking();
+        speaking_ = true;
+        since_ = now;
+      }
+      if (done)
+        phase_ = Playback;
     }
     if (!ready)
       return;
@@ -143,23 +151,30 @@ public:
       launch(capture.size, submit);
       return;
     }
-    if (phase_ == Playback) {
-      if (cursor_ < job.size) {
-        const auto* data = job.data + cursor_;
-        const auto n = speaker_->play(data, std::min<size_t>(2048, job.size - cursor_), 0);
+    if ((phase_ == Request && speaking_) || phase_ == Playback) {
+      const auto data = job.stream.front();
+      if (!data.empty()) {
+        const auto n = speaker_->play(data.data(), std::min<size_t>(2048, data.size()), 0);
         if (n) {
-          if (!cursor_)
+          if (!played_) {
             app.mark(Mark::Audio);
-          app.set_amplitude(amplitude(data, n));
-          cursor_ += n;
+            played_ = true;
+          }
+          app.set_amplitude(amplitude(data.data(), n));
+          job.stream.consume(n);
           since_ = now;
-          if (cursor_ == job.size)
-            speaker_->finish();
         }
-      } else if (speaker_->is_stopped()) {
+      } else if (draining_ && speaker_->is_stopped()) {
+        speaking_ = false;
         phase_ = Idle;
         app.finished();
         return;
+      }
+      // An empty queue is not EOF until the worker validates the entire response.
+      if (phase_ == Playback && !draining_ && !job.stream.available()) {
+        speaker_->finish();
+        draining_ = true;
+        since_ = now;
       }
     }
     if (now - since_ >= 3000) {
@@ -175,6 +190,8 @@ private:
   template <class Submit> void launch(size_t size, Submit submit) {
     job.size = size;
     job.cancelled = false;
+    job.stream.reset(job.data);
+    speaking_ = played_ = draining_ = false;
     job.stage = progress_ = Stage::Started;
     submit();
   }
@@ -183,7 +200,7 @@ private:
   Speaker* speaker_;
   bool online_ = false, retry_ = false, pending_ = false, waiting_ = false;
   uint32_t since_ = 0, tapped_ = 0;
-  size_t cursor_ = 0;
+  bool speaking_ = false, played_ = false, draining_ = false;
   Stage progress_ = Stage::Started;
 };
 

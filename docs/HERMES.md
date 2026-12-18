@@ -104,9 +104,19 @@ Audio and model discovery requests never carry the session ID.
   without speech or 15 seconds without an endpoint discards the recording.
 - The worker sends one WAV, one chat prompt and one synthesis request. Text is
   limited to 4096 UTF-8 bytes per message and JSON responses to 32 KiB.
-  Mimo buffers up to 60 seconds of raw 24 kHz mono signed 16-bit PCM in PSRAM
-  (2,880,000 bytes) and converts it to 16 kHz before playback. The entire reply
-  must arrive before sound starts. Audio and transcripts stay out of flash and logs.
+  Mimo accepts up to 60 seconds (2,880,000 input bytes) of raw 24 kHz mono
+  signed 16-bit PCM, incrementally converting it to 16 kHz. The 32 KiB playback
+  queue reuses the 480,000-byte capture allocation; playback begins with 8 KiB
+  (256 ms) queued, or at EOF for shorter responses. Backpressure bounds memory.
+  The synthesis-complete metric now denotes the first playable buffer, and
+  the audio metric the first bytes accepted by the speaker. Playback completion
+  still waits for validated HTTP completion and speaker drain.
+  Audio and transcripts stay out of flash and logs.
+- The community Audio API synthesizes and converts a complete file before
+  streaming it in 64 KiB chunks with Content-Length. Mimo overlaps download
+  and playback, not server-side synthesis. No new API or request retry is needed.
+  An interrupted or malformed response can already have produced audible audio;
+  stop locally and report failure rather than replaying the request.
 - Failed requests trigger a fresh catalog check after 10 seconds. A cancelled
   request can finish on the server. Mimo discards late audio and never automatically
   repeats a command. Check a tool's effect before repeating it yourself.
@@ -118,6 +128,8 @@ for the Hermes indicator. Ask a harmless short question, verify the audible repl
 mouth motion and return to idle. Interrupt during capture, chat and playback.
 Check mute, a local timer interrupting speech, a wrong key, Wi-Fi loss and recovery.
 Confirm no stale reply or duplicate action and measure first audio and free memory.
+Compare short and long replies with a throttled proxy; verify underrun recovery,
+interruption during download and cancellation with a full playback queue.
 
 ## macOS
 

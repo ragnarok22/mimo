@@ -14,7 +14,7 @@ constexpr auto complete =
     R"({"choices":[{"finish_reason":"stop","message":{"role":"assistant","content":" ¡Sí! "}}]})";
 
 struct Fixture {
-  std::vector<uint8_t> data = std::vector<uint8_t>(buffer_bytes);
+  std::vector<uint8_t> data = std::vector<uint8_t>(capture_bytes);
   Job job{data.data(), 640};
   std::string models = R"({"data":[{"id":"hermes-agent"}]})";
   std::string transcript = R"({"text":"  di \"hola\"  "})";
@@ -23,12 +23,13 @@ struct Fixture {
   int calls = 0, cancel = 0;
 
   bool run() {
+    job.stream.reset(job.data);
     std::strcpy(job.session, "session");
     return profile.run(job, *this);
   }
 
   size_t request(Endpoint ep, std::string_view path, const char* type, const Body& body,
-                 std::string_view accept, uint8_t* out, size_t capacity) {
+                 std::string_view accept, uint8_t* out, size_t capacity, PcmStream* stream = nullptr) {
     if (path == "/chat/completions")
       assert(ep.session && ep.session == "session"sv);
     else
@@ -71,7 +72,16 @@ struct Fixture {
     }
     assert(calls == 3 && path == "/audio/speech");
     assert(json["input"] == "¡Sí!" && json["response_format"] == "pcm");
-    return respond(audio);
+    assert(stream && capacity == buffer_bytes);
+    if (audio.size() > capacity)
+      return 0;
+    for (size_t i = 0; i < audio.size(); i += 4093) {
+      const auto n = std::min<size_t>(4093, audio.size() - i);
+      if (!stream->append({reinterpret_cast<const uint8_t*>(audio.data() + i), n},
+                          [] { return false; }))
+        return 0;
+    }
+    return audio.size();
   }
 };
 } // namespace
@@ -86,7 +96,7 @@ int main() {
   }
   {
     Fixture f;
-    assert(f.run() && f.calls == 3 && f.job.size == 32000);
+    assert(f.run() && f.calls == 3 && f.job.stream.available() == 32000);
   }
   for (auto text : {"{}", R"({"text":" "})", R"({"text":34})", R"({"text":"bad\u0000text"})"}) {
     Fixture f;

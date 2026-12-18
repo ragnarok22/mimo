@@ -10,7 +10,7 @@ bool exchange(const Protocol& protocol, Job& job);
 void Hermes::setup() {
   auto& job = turn_.job;
   job.data =
-      static_cast<uint8_t*>(heap_caps_malloc(buffer_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+      static_cast<uint8_t*>(heap_caps_malloc(capture_bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
   if (!job.data || xTaskCreate(work, "mimo-https", 16384, this, 2, &worker_) != pdPASS) {
     heap_caps_free(job.data);
     job.data = nullptr;
