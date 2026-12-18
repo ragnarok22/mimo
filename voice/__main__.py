@@ -15,8 +15,8 @@ from yarl import URL
 
 from .assist import Assist, Config, VoiceError, list_pipelines
 from .audio import Audio
-from .router import VoiceRouter, profile_environment
 from .hermes import Hermes, HermesConfig
+from .router import VoiceRouter, profile_environment
 
 
 def settings(*, prompt=True):
@@ -125,7 +125,7 @@ async def launch(program, config, audio, *, provider=Assist):
     return await launch_profiles(program, [(provider, config)], audio)
 
 
-async def launch_profiles(program, bindings, audio):
+async def launch_profiles(program, bindings, audio, *, onboard=False):
     # There is no listening port. The simulator only inherits its end of this socket.
     parent, child = socket.socketpair()
     with parent, child:
@@ -135,10 +135,11 @@ async def launch_profiles(program, bindings, audio):
                 **{
                     k: v
                     for k, v in os.environ.items()
-                    if not k.startswith("HERMES_") and k != "HA_TOKEN"
+                    if not k.startswith("HERMES_") and k not in {"HA_TOKEN", "MIMO_ONBOARD"}
                 },
                 "MIMO_VOICE_FD": str(child.fileno()),
                 **profile_environment(bindings),
+                **({"MIMO_ONBOARD": "1"} if onboard else {}),
             },
             pass_fds=(child.fileno(),),
         )
@@ -164,8 +165,10 @@ async def launch_profiles(program, bindings, audio):
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     try:
-        if sys.argv[1] == "--live":
-            sys.exit(asyncio.run(launch_profiles(sys.argv[2], configured_profiles(), Audio())))
+        if sys.argv[1] in {"--live", "--onboard"}:
+            sys.exit(asyncio.run(launch_profiles(
+                sys.argv[2], configured_profiles(), Audio(), onboard=sys.argv[1] == "--onboard"
+            )))
         if sys.argv[1] == "--hermes":
             sys.exit(
                 asyncio.run(

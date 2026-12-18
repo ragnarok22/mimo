@@ -24,7 +24,17 @@ inline void run(esphome::sdl::Sdl* display) {
   static Scenario scenario(display);
   if (std::getenv("MIMO_SETUP"))
     setup(scenario, std::getenv("MIMO_TEST_ES") != nullptr);
-  else if (std::getenv("MIMO_TEST_SWITCH"))
+  else if (std::getenv("MIMO_ONBOARD")) {
+    scenario.then([] { check(app.setup_step() == Step::Choose, "wait for explicit selection"); });
+    scenario.tap(233, 316);
+    scenario.until([] { return app.setup_step() == Step::Ready; }, "Hermes authenticated");
+    scenario.tap(233, 363);
+    scenario.then([] {
+      check(app.setup_step() == Step::Off && app.provider().id == ProviderId::Hermes &&
+                app.state() == State::Idle && !app.watching(),
+            "complete without capture");
+    });
+  } else if (std::getenv("MIMO_TEST_SWITCH"))
     switch_voice(scenario);
   else if (std::getenv("MIMO_VOICE_FD"))
     live_voice(scenario, std::getenv("MIMO_TEST_WAKE") != nullptr);

@@ -57,6 +57,29 @@ struct SetupView {
       p.text(21, 244, 424, setup.wifi.passphrase.c_str(), ink);
       line(287, t("Open http://192.168.4.1", "Abre http://192.168.4.1"));
       button(t("Back to QR", "Volver al QR"));
+    } else if (step == Step::Choose) {
+      heading(t("Voice provider", "Proveedor de voz"));
+      line(181, setup.demo ? t("Preview only", "Solo simulación")
+                           : t("Choose a profile", "Elige un perfil"));
+      for (unsigned i = 0; i < ProviderOptions::order.size(); ++i) {
+        const auto id = ProviderOptions::order[i];
+        if (!setup.profiles.contains(id))
+          continue;
+        const int y = Onboarding::row(i);
+        p.pill(233, y, 310, 58, lv_color_hex(0x132831));
+        p.text(78, y, 310, setup.profiles.resolve(id).label(), aqua);
+      }
+    } else if (step == Step::Link && setup.profiles.available) {
+      heading(setup.profiles.resolve(setup.selected).label());
+      if (setup.demo)
+        line(217, setup.selected == ProviderId::Assist
+                      ? t("Press A to connect", "Pulsa A para conectar")
+                      : t("Press H to connect", "Pulsa H para conectar"));
+      else {
+        line(210, t("Waiting for connection", "Esperando conexión"));
+        line(249, t("Check your profile", "Comprueba tu perfil"));
+      }
+      button(t("Choose again", "Volver a elegir"));
     } else if (step == Step::Link) {
       heading(t("Wi-Fi connected", "Wi-Fi conectado"));
       line(183, t("Home Assistant > Settings", "Home Assistant > Ajustes"));

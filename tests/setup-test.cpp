@@ -57,17 +57,29 @@ static void onboarding() {
   assert(o.step == Step::Retry);
   o.link("10.0.0.9");
   assert(o.step == Step::Link);
-  o.assist(true);
-  o.assist(false);
+  o.connection(true);
+  o.connection(false);
   assert(o.step == Step::Link);
   assert(o.expire() && !o.expire());
   assert(!o.status(true, false, false));
-  assert(!o.assist(true));
+  assert(!o.connection(true));
   assert(!o.link("10.0.0.10", true));
   assert(o.step == Step::Expired);
   o.step = Step::Waiting;
   assert(o.link("10.0.0.10", true));
   assert(o.step == Step::Ready && !o.expire());
+}
+
+static void choose_provider() {
+  Onboarding setup;
+  setup.step = Step::Waiting;
+  setup.profiles = {4, 0};
+  assert(setup.link("localhost", true) && setup.step == Step::Choose);
+  assert(!setup.connection(true) && !setup.choose(ProviderId::Assist));
+  assert(setup.choose(ProviderId::Hermes) && setup.step == Step::Link);
+  assert(setup.connection(true) && setup.step == Step::Ready);
+  assert(setup.connection(false) && setup.step == Step::Link);
+  assert(setup.expire() && !setup.connection(true));
 }
 
 static void confirm_and_cancel() {
@@ -113,6 +125,7 @@ static void reset_requires_continuous_contact() {
 int main() {
   setup_credentials();
   onboarding();
+  choose_provider();
   confirm_and_cancel();
   reset_requires_continuous_contact();
   std::puts("Mimo setup checks passed");

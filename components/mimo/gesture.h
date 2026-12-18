@@ -33,6 +33,8 @@ enum class Action {
   Wake,
   DeviceButton,
   Dial,
+  Pair,
+  ChooseAgain,
   SetupChanged,
   Restart,
   Erase

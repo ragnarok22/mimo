@@ -52,7 +52,11 @@ public:
   SetupWifi& setup_wifi() { return setup_.wifi; }
   Step setup_step() const { return setup_.step; }
 
-  void setup_start(lv_obj_t* qr) {
+  void setup_start(lv_obj_t* qr, ProviderOptions options = {}, bool demo = false) {
+    setup_.profiles = options;
+    setup_.demo = demo;
+    setup_.selected = ProviderId::Offline;
+    options_ = options;
     screen_.navigation = {};
     setup_qr_ = qr;
     setup_.step = Step::Waiting;
@@ -67,6 +71,15 @@ public:
   void setup_link(const char* address) {
     if (setup_.link(address, assistant_.online()))
       setup_changed();
+  }
+
+  void preview_pair(ProviderId id) {
+    if (!setup_.demo)
+      return;
+    if (setup_.choose(id))
+      execute(Action::Pair);
+    if (setup_.step == Step::Link && id == setup_.selected)
+      connected(true);
   }
 
   void setup_expired() {
@@ -89,8 +102,11 @@ public:
 
   void connected(bool online) {
     metrics.connection(online);
-    if (setup_.assist(online))
+    if (setup_.connection(online)) {
+      if (online && setup_.profiles.available && !setup_.demo)
+        prefs_.prefer(setup_.selected);
       setup_changed();
+    }
     dispatch(assistant_.connect(online, lv_tick_get()));
     screen_.redraw();
   }
@@ -276,6 +292,19 @@ private:
       if (!on_reset || assistant_.active())
         return navigate(Page::Settings);
       setup_.confirm_reset();
+      return setup_changed();
+    case Action::Pair:
+      if (setup_.demo)
+        use_provider({setup_.selected, false});
+      else
+        select_provider(setup_.selected, false);
+      return setup_changed();
+    case Action::ChooseAgain:
+      setup_.step = Step::Choose;
+      if (on_select)
+        on_select(ProviderId::Offline);
+      use_provider({});
+      connected(false);
       return setup_changed();
     case Action::SetupChanged:
       return setup_changed();

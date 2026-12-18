@@ -25,9 +25,19 @@ These instructions are for a Mimo that shows a QR code when you turn it on. Have
 
 ## Preview it on a Mac
 
-After `make setup`, run `make dev-setup`. Open the printed loopback address in a browser **on the same Mac** and keep the simulator visible beside it. Choose a sample network, connect, then simulate adding it to Home Assistant. The sample password is read-only. The simulator receives only control events. The QR is fictitious and the Mac stays on its existing network. Close the simulator to stop the local server.
+After `make setup`, run `make dev-setup`. Open the printed loopback address in a browser **on the same Mac** and keep the simulator visible beside it. Choose a sample network, connect, then simulate connecting to Assist or Hermes. Choose on the round screen or use a matching button in the browser. The sample password is read-only. The simulator receives only control events. The QR is fictitious and the Mac stays on its existing network. Close the simulator to stop the local server.
 
-Use **J** for joining, **E** for retry, **W** for Wi-Fi connected, **A** for Assist connected, **T** for timeout and **R** for a new preview. Use `make dev-voice` separately for a real Assist conversation.
+Use **J** for joining, **E** for retry, **W** for Wi-Fi connected, **A** for Assist connected, **H** for Hermes connected, **T** for timeout and **R** for a new preview. Use `make dev-voice` separately for a real Assist conversation.
+
+![English and Spanish provider selection in the offline simulator](../assets/setup-providers.png)
+
+## Connect a desktop profile
+
+Run `make dev-onboard` after [configuring a profile](SIMULATOR.md#choose-a-voice-provider). This starts on the existing desktop network at the step after Wi-Fi. Tap a provider to connect. With just Hermes configured, setup never contacts Home Assistant. If the connection fails, tap **Choose again** to retry or switch. Tap **Let's go** when connected. Speaking requires a separate tap.
+
+Only the Python helper reads the configured credentials. They never enter the QR code, the display preferences or the phone page. The simulator remembers the last successful choice for `make dev-live`. Hermes verifies access to the model catalog. A real voice turn still needs working audio services. This uses existing credentials and does not issue a new Hermes token.
+
+The factory image offers the ESPHome pairing flow above until a Hermes firmware adapter is available.
 
 ## Install from the browser
 

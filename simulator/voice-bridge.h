@@ -27,7 +27,14 @@ public:
       return value ? std::atoi(value) : 0;
     };
     app.on_select = select_provider;
-    app.offer_providers({mask("MIMO_VOICE_OPTIONS"), mask("MIMO_VOICE_WAKE")});
+    ProviderOptions options{mask("MIMO_VOICE_OPTIONS"), mask("MIMO_VOICE_WAKE")};
+    if (std::getenv("MIMO_ONBOARD")) {
+      // Desktop networking already exists. Leave every profile disconnected until chosen.
+      app.setup_start(nullptr, options);
+      app.setup_link("");
+    } else {
+      app.offer_providers(options);
+    }
     return true;
   }
 

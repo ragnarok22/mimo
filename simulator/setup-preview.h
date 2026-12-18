@@ -15,7 +15,11 @@ inline void start() {
   // Fixed sample bytes keep screenshots reproducible without using a real network.
   app.setup_wifi().assign("Mimo ab1234",
                           {3, 0, 42, 1, 7, 24, 14, 29, 5, 18, 30, 4, 26, 8, 10, 23, 20, 31, 9, 3});
-  app.setup_start(qr_code);
+  app.use_provider({});
+  app.setup_start(
+      qr_code,
+      {ProviderOptions::bit(ProviderId::Assist) | ProviderOptions::bit(ProviderId::Hermes), 0},
+      true);
   app.setup_status(true, false, false);
 }
 
@@ -34,7 +38,10 @@ inline void advance(char key) {
       app.setup_link("192.168.1.42");
       break;
     case 'a':
-      app.connected(true);
+      app.preview_pair(ProviderId::Assist);
+      break;
+    case 'h':
+      app.preview_pair(ProviderId::Hermes);
       break;
     case 't':
       app.setup_expired();
@@ -48,7 +55,7 @@ inline void attach(esphome::sdl::Sdl* panel, lv_obj_t* qr) {
   start();
   app.on_reset = start;
   app.on_restart = start;
-  for (char key : {'j', 'e', 'w', 'a', 't', 'r'})
+  for (char key : {'j', 'e', 'w', 'a', 'h', 't', 'r'})
     panel->add_key_listener(key, [key](bool down) {
       if (down)
         advance(key);
@@ -64,7 +71,8 @@ inline void attach(esphome::sdl::Sdl* panel, lv_obj_t* qr) {
         },
         50, nullptr);
   }
-  ESP_LOGI("mimo", "Setup preview | J joining, E retry, W Wi-Fi, A Assist, T timeout, R restart");
+  ESP_LOGI("mimo",
+           "Setup preview | J joining, E retry, W Wi-Fi, A Assist, H Hermes, T timeout, R restart");
 }
 
 } // namespace mimo::preview

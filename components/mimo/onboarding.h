@@ -1,15 +1,29 @@
 #pragma once
 
+#include "provider-options.h"
 #include "setup-wifi.h"
 #include <cstdio>
 
 namespace mimo {
 
-enum class Step { Off, Waiting, Scan, Help, Joining, Retry, Link, Ready, Expired, Reset };
+enum class Step { Off, Waiting, Scan, Help, Joining, Retry, Choose, Link, Ready, Expired, Reset };
 
 struct Onboarding {
   Step step = Step::Off;
   SetupWifi wifi;
+  ProviderOptions profiles;
+  ProviderId selected = ProviderId::Offline;
+  bool demo = false;
+
+  bool choose(ProviderId id) {
+    if (step != Step::Choose || !profiles.contains(id))
+      return false;
+    selected = id;
+    step = Step::Link;
+    return true;
+  }
+
+  static constexpr int row(int index) { return 240 + 76 * index; }
   char address[64]{};
   bool scanning() const { return step == Step::Scan || step == Step::Retry; }
   bool active() const { return step != Step::Off; }
@@ -21,7 +35,7 @@ struct Onboarding {
 
   void cancel_reset(bool online) {
     step = reset_from_;
-    assist(online);
+    connection(online);
   }
 
   bool expire() {
@@ -40,7 +54,7 @@ struct Onboarding {
     } else if (portal) {
       if (step != Step::Help)
         step = retry ? Step::Retry : Step::Scan;
-    } else if (step != Step::Link) {
+    } else if (step != Step::Link && step != Step::Choose) {
       step = Step::Waiting;
     }
     return step != before;
@@ -50,12 +64,12 @@ struct Onboarding {
     if (!active() || step == Step::Expired || step == Step::Reset || step == Step::Ready)
       return false;
     std::snprintf(address, sizeof(address), "%.63s", ip);
-    step = Step::Link;
-    assist(connected);
+    step = profiles.available ? Step::Choose : Step::Link;
+    connection(connected);
     return true;
   }
 
-  bool assist(bool connected) {
+  bool connection(bool connected) {
     const auto before = step;
     if (connected && step == Step::Link)
       step = Step::Ready;
