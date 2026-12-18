@@ -2,6 +2,8 @@
 #include <esp_crt_bundle.h>
 #include <esp_http_client.h>
 #include <esp_timer.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <memory>
 #include <string>
 #include <strings.h>
@@ -27,8 +29,9 @@ struct Media {
 struct Https {
   const std::atomic<bool>& cancelled;
   size_t request(Endpoint endpoint, const char* path, const char* type, const Body& body,
-                 const char* expected, uint8_t* out, size_t capacity) const {
-    const auto deadline = esp_timer_get_time() + 60000000;
+                 const char* expected, uint8_t* out, size_t capacity,
+                 PcmStream* stream = nullptr) const {
+    auto deadline = esp_timer_get_time() + 60000000;
     const auto expired = [&] { return cancelled || esp_timer_get_time() >= deadline; };
     const auto url = std::string(endpoint.url) + path;
     Media media{expected};
@@ -93,17 +96,38 @@ struct Https {
         esp_http_client_get_status_code(client) != 200 || !media.accepted)
       return 0;
 
+    if (stream) {
+      if (declared && (declared < 6 || declared % 2))
+        return 0;
+      // Backpressure intentionally paces long downloads to speaker speed.
+      // Keep the original synthesis/header budget; allow 75 seconds to drain the body.
+      deadline = esp_timer_get_time() + 75000000;
+    }
+    std::array<uint8_t, 4096> chunk;
     size_t size = 0;
     while (!expired()) {
       // A single read can include data cached during fetch_headers().
       const auto room = std::min<size_t>(4096, capacity - size);
       char extra;
+      auto* destination = stream ? chunk.data() : out + size;
       const auto n = esp_http_client_read(
-          client, room ? reinterpret_cast<char*>(out + size) : &extra, room ? room : 1);
+          client, room ? reinterpret_cast<char*>(destination) : &extra, room ? room : 1);
       if (n < 0 || n > static_cast<int>(room))
         return 0;
       if (!n)
-        return esp_http_client_is_complete_data_received(client) ? size : 0;
+        return esp_http_client_is_complete_data_received(client) &&
+                       (!declared || static_cast<size_t>(declared) == size)
+                   ? size
+                   : 0;
+      if (expired())
+        return 0;
+      if (stream && !stream->append({chunk.data(), static_cast<size_t>(n)}, [&] {
+            if (expired())
+              return false;
+            vTaskDelay(1);
+            return !expired();
+          }))
+        return 0;
       size += n;
     }
     return 0;

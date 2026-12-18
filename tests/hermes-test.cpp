@@ -44,7 +44,7 @@ struct Device {
   Mic mic;
   Output out;
   Turn<Mic, Output> voice{&mic, &out, 400, 700};
-  std::vector<uint8_t> data = std::vector<uint8_t>(buffer_bytes);
+  std::vector<uint8_t> data = std::vector<uint8_t>(capture_bytes);
   bool online = false;
   int errors = 0, completed = 0, turns = 0, checks = 0, speaking_count = 0;
   uint32_t now = 0;
@@ -89,7 +89,12 @@ struct Device {
     assert(turns == 1 && voice.job.size == 41 * 640);
   }
   void respond() {
-    voice.job.size = 32;
+    const std::array<uint8_t, 48> pcm = [] {
+      std::array<uint8_t, 48> bytes;
+      bytes.fill(64);
+      return bytes;
+    }();
+    assert(voice.job.stream.append(pcm, [] { return false; }));
     voice.job.stage = Stage::Success;
     tick();
   }
@@ -133,6 +138,55 @@ void conversion() {
 int main() {
   rejection();
   conversion();
+  {
+    Device d;
+    d.record();
+    d.voice.job.stage = Stage::Answered;
+    std::vector<uint8_t> pcm(12288, 64);
+    const auto start = d.now;
+    assert(d.voice.job.stream.append({pcm.data(), 4097}, [] { return false; }));
+    d.tick();
+    assert(!d.out.bytes && !d.speaking_count);
+    assert(d.voice.job.stream.append({pcm.data() + 4097, pcm.size() - 4097}, [] { return false; }));
+    d.tick();
+    assert(d.now - start == 40 && d.out.bytes && d.speaking_count == 1);
+    assert(d.voice.job.stage == Stage::Answered && !d.out.draining);
+    d.voice.stop();
+    const auto played = d.out.bytes;
+    d.tick();
+    assert(d.voice.job.cancelled && d.out.stopped && !d.completed);
+    d.voice.job.stage = Stage::Failure;
+    d.tick();
+    assert(d.out.bytes == played && !d.errors);
+  }
+  {
+    Device d;
+    d.record();
+    d.voice.job.stage = Stage::Answered;
+    std::vector<uint8_t> pcm(12288, 64);
+    assert(d.voice.job.stream.append(pcm, [] { return false; }));
+    d.out.room = 2048;
+    for (int i = 0; i < 5; ++i)
+      d.tick();
+    assert(d.out.bytes == 8192 && !d.out.draining && !d.completed);
+    d.voice.job.stage = Stage::Success;
+    d.tick();
+    assert(d.out.draining && !d.completed);
+    d.out.stopped = true;
+    d.tick();
+    assert(d.completed == 1);
+  }
+  {
+    Device d;
+    d.record();
+    d.voice.job.stage = Stage::Answered;
+    std::vector<uint8_t> pcm(12288, 64);
+    assert(d.voice.job.stream.append(pcm, [] { return false; }));
+    d.tick();
+    d.voice.job.stage = Stage::Failure;
+    d.tick();
+    assert(d.out.stopped && !d.completed && d.errors == 1 && !d.online);
+  }
   {
     Device d;
     d.record();

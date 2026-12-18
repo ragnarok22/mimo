@@ -119,11 +119,8 @@ struct Protocol {
     if (speech[0].empty() || job.cancelled)
       return false;
     const auto bytes = http.request(audio, "/audio/speech", json_type, speech, "audio/pcm",
-                                    job.data, buffer_bytes);
-    if (job.cancelled || bytes < 6 || std::memcmp(job.data, "RIFF", 4) == 0)
-      return false;
-    job.size = resample(job.data, bytes);
-    return job.size != 0;
+                                    job.data, buffer_bytes, &job.stream);
+    return !job.cancelled && bytes >= 6 && job.stream.finish();
   }
 };
 
