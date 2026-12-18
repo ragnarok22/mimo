@@ -1,6 +1,6 @@
 #pragma once
 
-#include "provider.h"
+#include "provider-options.h"
 #include "screen.h"
 #include "voice-driver.h"
 #include <string>
@@ -17,6 +17,12 @@ public:
   void (*on_command)(Command) = nullptr;
   void (*on_settings)(const Settings&, bool) = nullptr;
   const char* device = "Waveshare 1.75C";
+  void (*on_select)(ProviderId) = nullptr;
+  void offer_providers(ProviderOptions options) {
+    options_ = options;
+    select_provider(options.resolve(prefs_.preferred).id, false);
+  }
+  bool can_switch() const { return on_select && options_.next(provider_.id) != provider_.id; }
   VoiceProfile provider() const { return provider_; }
   void use_provider(VoiceProfile profile, bool persist_wake = false) {
     provider_ = profile;
@@ -155,6 +161,16 @@ public:
   }
 
 private:
+  void select_provider(ProviderId id, bool remember) {
+    if (!on_select || !options_.contains(id))
+      return;
+    connected(false); // Stop the previous turn or wake stream before handing off.
+    use_provider(options_.resolve(id));
+    if (remember)
+      prefs_.prefer(id);
+    on_select(id);
+  }
+
   void set_wake(bool enabled) {
     prefs_.set_wake(enabled);
     if (!enabled)
@@ -213,8 +229,8 @@ private:
         SetupView::draw(Paint(layer, 0), setup_, setup_input_, lv_tick_get(), prefs_.locale);
       else
         screen_.draw(layer, controls_.dragging(),
-                     {device_label(), provider_.label(), on_reset != nullptr, prefs_.wake_available,
-                      wake_enabled()});
+                     {device_label(), provider_.label(), can_switch(), on_reset != nullptr,
+                      prefs_.wake_available, wake_enabled()});
       return;
     }
     const auto point = Screen::pointer(event);
@@ -250,6 +266,10 @@ private:
       return navigate(Page::Info);
     case Action::Metrics:
       return navigate(Page::Metrics);
+    case Action::Provider:
+      if (can_switch())
+        select_provider(options_.next(provider_.id), true);
+      return;
     case Action::Wake:
       return toggle_wake();
     case Action::DeviceButton:
@@ -293,6 +313,7 @@ private:
     screen_.redraw();
   }
 
+  ProviderOptions options_;
   VoiceProfile provider_;
   std::string network_detail_;
   UserPreferences prefs_;

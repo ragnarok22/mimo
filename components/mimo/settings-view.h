@@ -9,7 +9,7 @@ namespace mimo {
 struct DeviceInfo {
   const char* device;
   const char* provider;
-  bool can_reset, wake_available, wake_enabled;
+  bool can_switch, can_reset, wake_available, wake_enabled;
 };
 
 struct SettingsView {
@@ -29,12 +29,19 @@ struct SettingsView {
     p.text(138, 65, 190, page == Page::Info ? t("Device", "Dispositivo") : t("Settings", "Ajustes"),
            white, title);
     if (page == Page::Info) {
-      const auto [device, provider, can_reset, wake_available, wake_enabled] = info;
+      const auto [device, provider, can_switch, can_reset, wake_available, wake_enabled] = info;
       p.pill(233, 112, 192, 40, surface);
       p.text(137, 112, 192, t("Metrics  >", "Métricas  >"), cyan);
-      p.text(48, 150, 370, device ? device : t("Desktop simulator", "Simulador"), white, small);
-      p.text(48, 178, 370, provider ? provider : t("Simulated voice", "Voz simulada"), white);
-      p.text(60, 206, 346, t.connection(online), status, small);
+      if (can_switch) {
+        p.pill(233, 178, 302, 46, surface);
+        p.text(92, 178, 282, provider, cyan);
+        p.text(90, 178, 28, "<", cyan);
+        p.text(348, 178, 28, ">", cyan);
+      } else {
+        p.text(48, 150, 370, device ? device : t("Desktop simulator", "Simulador"), white, small);
+        p.text(48, 178, 370, provider ? provider : t("Simulated voice", "Voz simulada"), white);
+      }
+      p.text(60, can_switch ? 214 : 206, 346, t.connection(online), status, small);
       if (wake_available) {
         p.pill(233, 253, 302, 50, surface);
         p.text(82, 253, 302,

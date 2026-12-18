@@ -64,6 +64,7 @@ static void controls() {
   assert(tap(Page::Face, 233, 233) == Action::Talk);
   assert(tap(Page::Settings, 347, 65) == Action::Language);
   assert(tap(Page::Settings, 233, 268) == Action::Style);
+  assert(tap(Page::Info, 233, 178) == Action::Provider);
   assert(tap(Page::Info, 145, 94) == Action::Metrics);
   assert(tap(Page::Metrics, 121, 65) == Action::Info);
   assert(tap(Page::Style, 233, 387) == Action::Dial);

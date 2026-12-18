@@ -13,7 +13,7 @@ namespace mimo {
 // operation, turn number, value. The UI never receives credentials or raw audio.
 class VoiceBridge {
 public:
-  bool attach() {
+  bool attach(void (*select_provider)(ProviderId)) {
     const char* value = std::getenv("MIMO_VOICE_FD");
     if (!value)
       return false;
@@ -22,11 +22,19 @@ public:
     int yes = 1;
     setsockopt(fd_, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof(yes));
 #endif
-    const char* provider = std::getenv("MIMO_VOICE_PROVIDER");
-    const char* wake = std::getenv("MIMO_VOICE_WAKE");
-    app.use_provider({static_cast<ProviderId>(provider ? std::atoi(provider) : 0),
-                      wake && std::string_view(wake) == "1"});
+    auto mask = [](const char* name) -> uint8_t {
+      const auto* value = std::getenv(name);
+      return value ? std::atoi(value) : 0;
+    };
+    app.on_select = select_provider;
+    app.offer_providers({mask("MIMO_VOICE_OPTIONS"), mask("MIMO_VOICE_WAKE")});
     return true;
+  }
+
+  void select(ProviderId id) {
+    switching_ = true;
+    ++turn_;
+    send_frame('P', static_cast<uint8_t>(id));
   }
 
   void command(Command cmd) {
@@ -81,6 +89,11 @@ private:
   }
 
   void receive(uint8_t op, uint8_t turn, uint8_t value) {
+    if (switching_) {
+      if (op == 'P' && turn == turn_ && value == static_cast<uint8_t>(app.provider().id))
+        switching_ = false;
+      return;
+    }
     if (op == '+' || op == '-') {
       app.connected(op == '+');
       return;
@@ -112,6 +125,7 @@ private:
     }
   }
 
+  bool switching_ = false;
   int fd_ = -1;
   uint8_t turn_ = 0;
   uint8_t frame_[3]{};

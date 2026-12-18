@@ -15,16 +15,19 @@ from yarl import URL
 
 from .assist import Assist, Config, VoiceError, list_pipelines
 from .audio import Audio
+from .router import VoiceRouter, profile_environment
 from .hermes import Hermes, HermesConfig
 
 
-def settings():
+def settings(*, prompt=True):
     path = Path("voice.local.toml")
     try:
         env = dotenv_values(".env", interpolate=False)
         values = tomllib.loads(path.read_text()) if path.exists() else {}
         url = (env.get("HA_URL") or "").strip() or values.get("url", "").strip()
         token = (env.get("HA_TOKEN") or "").strip() or values.get("token", "").strip()
+        if not prompt and not (url and token):
+            return None
         if not url:
             url = input(
                 "Home Assistant base URL (including http:// or https://): "
@@ -105,7 +108,24 @@ async def check(config):
     print("Configuration only. No audio was sent.")
 
 
+def configured_profiles():
+    profiles = []
+    for kind, load in ((Assist, lambda: settings(prompt=False)), (Hermes, hermes_settings)):
+        try:
+            config = load()
+        except VoiceError:
+            logging.getLogger("mimo").info("Skipping unconfigured %s", kind.__name__)
+            continue
+        if config is not None:
+            profiles.append((kind, config))
+    return profiles
+
+
 async def launch(program, config, audio, *, provider=Assist):
+    return await launch_profiles(program, [(provider, config)], audio)
+
+
+async def launch_profiles(program, bindings, audio):
     # There is no listening port. The simulator only inherits its end of this socket.
     parent, child = socket.socketpair()
     with parent, child:
@@ -118,8 +138,7 @@ async def launch(program, config, audio, *, provider=Assist):
                     if not k.startswith("HERMES_") and k != "HA_TOKEN"
                 },
                 "MIMO_VOICE_FD": str(child.fileno()),
-                "MIMO_VOICE_PROVIDER": str(int(provider.profile.id)),
-                "MIMO_VOICE_WAKE": str(int(provider.profile.wake)),
+                **profile_environment(bindings),
             },
             pass_fds=(child.fileno(),),
         )
@@ -130,20 +149,9 @@ async def launch(program, config, audio, *, provider=Assist):
             if not writer.is_closing():
                 writer.write(bytes((ord(op), turn, value)))
 
-        backend = provider(config, audio, emit)
-        tasks = (
-            asyncio.create_task(backend.connect()),
-            asyncio.create_task(backend.controls(reader)),
-        )
         try:
-            done, _ = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
-            for task in done:
-                task.result()
+            await VoiceRouter(bindings, audio, emit).run(reader)
         finally:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
-            await backend.stop()
             writer.close()
             try:
                 await asyncio.wait_for(process.wait(), 1)
@@ -156,6 +164,8 @@ async def launch(program, config, audio, *, provider=Assist):
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     try:
+        if sys.argv[1] == "--live":
+            sys.exit(asyncio.run(launch_profiles(sys.argv[2], configured_profiles(), Audio())))
         if sys.argv[1] == "--hermes":
             sys.exit(
                 asyncio.run(

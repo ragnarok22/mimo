@@ -123,6 +123,8 @@ private:
       return Action::Redraw;
     }
     if (page == Page::Info) {
+      if (std::abs(x - 233) <= 151 && std::abs(y - 178) <= 21)
+        return Action::Provider;
       if (y >= 226 && y <= 280 && x >= 82 && x <= 384)
         return Action::Wake;
       if (y >= 330 && y <= 400 && x >= 140 && x <= 326)

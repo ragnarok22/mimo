@@ -24,6 +24,8 @@ inline void run(esphome::sdl::Sdl* display) {
   static Scenario scenario(display);
   if (std::getenv("MIMO_SETUP"))
     setup(scenario, std::getenv("MIMO_TEST_ES") != nullptr);
+  else if (std::getenv("MIMO_TEST_SWITCH"))
+    switch_voice(scenario);
   else if (std::getenv("MIMO_VOICE_FD"))
     live_voice(scenario, std::getenv("MIMO_TEST_WAKE") != nullptr);
   else
