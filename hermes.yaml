@@ -1,0 +1,19 @@
+esphome:
+  name: mimo-hermes
+  friendly_name: Mimo Hermes
+
+substitutions:
+  hermes_model: hermes-agent
+  hermes_speech_threshold: "400"
+  hermes_silence_ms: "700"
+
+packages:
+  device: !include modules/device-base.yaml
+  network: !include modules/network.yaml
+  voice: !include modules/hermes.yaml
+
+esp32:
+  framework:
+    sdkconfig_options:
+      CONFIG_MBEDTLS_HAVE_TIME: "y"
+      CONFIG_MBEDTLS_HAVE_TIME_DATE: "y"

@@ -1,10 +1,8 @@
 # Mimo roadmap
 
-**17 December 2026** · [main at 5ef2019](https://github.com/ragnarok22/mimo/commit/5ef2019f5bc797be0d5c217b43b5a0605e1546e9)
+**17 December 2026** · [Linux checks](https://github.com/ragnarok22/mimo/actions/workflows/checks.yaml)
 
-The simulator supports Home Assistant Assist and an experimental Hermes provider. **The ESP32 still requires Home Assistant for voice.** The next goal is to let users choose either provider during setup.
-
-[Linux CI](https://github.com/ragnarok22/mimo/actions/runs/50043480454) passed the simulator checks, 38 voice tests with local servers and virtual audio, and all three firmware builds. **Physical validation on the Waveshare ESP32-S3-Touch-AMOLED-1.75C is pending.**
+The desktop simulator can switch between Assist and Hermes. The ESP32 uses a dedicated build for each provider. The [experimental Hermes image](HERMES.md#esp32-personal-profile) connects directly without Home Assistant. **Physical validation on the Waveshare ESP32-S3-Touch-AMOLED-1.75C is pending.**
 
 ## ✅ Implemented
 
@@ -13,7 +11,8 @@ The simulator supports Home Assistant Assist and an experimental Hermes provider
 | [Desktop Assist](SIMULATOR.md#live-desktop-voice) | Push-to-talk, interruption, [server-side wake detection](WAKE-WORD.md), streaming playback and mouth movement driven by audio. |
 | [Expressions](ARCHITECTURE.md#rendering) | Spontaneous winks, yawns and curious looks, smooth interruptions and a nod after a completed turn. |
 | [Personalization](SIMULATOR.md#settings) | Mimo, Kodor and Pixy themes, five editable colors, adjustable motion, brightness and volume. Mimo remembers these settings and the selected language (English or Spanish). |
-| [Standby](SIMULATOR.md#standby) | Digital and analog clocks or a sleeping face. The desktop uses the computer clock. The firmware gets time, timers and optional cards from Home Assistant. |
+| [Standby](SIMULATOR.md#standby) | Digital and analog clocks or a sleeping face. The desktop uses the computer clock. Firmware uses SNTP and a configurable local offset. Assist adds Home Assistant time, timers and optional cards. |
+| [Local reminders](SIMULATOR.md#local-timers-and-alarms) | Three timers, three daily alarms, snooze and optional chimes work independently of the voice provider. |
 | [Diagnostics](SIMULATOR.md#metrics) | Recognition, agent, synthesis, first audio and total latency, plus render rate, memory, cancellations, errors and reconnects. |
 | [Web installer](SETUP.md#install-from-the-browser) | Published in English and Spanish. Web Serial checks the chip and flash size. The installer verifies the factory image checksum. |
 
@@ -21,29 +20,28 @@ The simulator supports Home Assistant Assist and an experimental Hermes provider
 
 | Area | Already in place | Missing |
 | --- | --- | --- |
-| [Voice providers](ARCHITECTURE.md#provider-boundary) | Shared commands, events and desktop audio. Choose Assist with `make dev-voice` or Hermes with `make dev-hermes`. | A common way to report capabilities, an in-app selector and a second firmware provider. |
-| [First boot](SETUP.md#on-your-phone) | QR code and local Wi-Fi setup from a phone. Preview with `make dev-setup`. | Setup waits for Assist. Hermes users need to pair and finish setup without Home Assistant. |
+| [Voice providers](ARCHITECTURE.md#provider-boundary) | Shared commands and capabilities. Switch configured profiles in the simulator. Personal ESP32 images select Assist or Hermes at build time. | Switching profiles on the board without reflashing. |
+| [First boot](SETUP.md#on-your-phone) | QR and Wi-Fi setup for factory Assist. The desktop can finish setup with either profile. The personal Hermes image skips Assist pairing. | Securely set up Hermes credentials on the factory image without a personal build. |
 | [Power management](HARDWARE.md) | USB power detection through the AXP2101, display dimming and amplifier control. | Battery monitoring, charging behavior and sleep policy. Standby keeps the CPU and network active. |
 
 ## 🧪 Awaiting real-world tests
 
 | Feature | Evidence so far | Remaining test |
 | --- | --- | --- |
+| [Hermes on ESP32](HERMES.md#board-checklist) | The personal profile compiles. Host tests cover capture, the three API calls with a fake transport, conversion, interruptions, speaker drain and reconnection. | With Home Assistant offline, verify a real spoken exchange, cancellation, Wi-Fi recovery, latency and memory on the board. |
 | [Hermes on desktop](HERMES.md) | Push-to-talk uses the chat API and community Audio API plugin. Local tests cover complete turns, cancellation and errors. Wake detection is disabled. | Use a real Mac microphone, speaker and Hermes profile. Verify a spoken reply, interruption and reconnection without Home Assistant. |
 | [1.75C firmware](HARDWARE.md#physical-checks-still-required) | Personal and factory images compile. [CI verifies the published installer and firmware download](https://github.com/ragnarok22/mimo/actions/runs/50043480879). | Flash over USB, complete QR setup and exercise display, touch, audio, Assist and recovery on the board. |
 | [Tailscale](TAILSCALE.md#what-has-been-tested) | The optional personal image compiles with a placeholder key. The simulator displays a sample IP. | Enroll a device, connect from Home Assistant, switch Wi-Fi networks and compare direct and relayed voice latency and memory use. |
 
-## Next software milestones
+## Software milestones
 
-Start with the first six tasks in the simulator. Test the ESP32 voice path on the board.
-
-- [ ] **Define a shared voice provider interface.** Test start, stop, disconnect and errors for both providers. Show wake controls only when the provider supports them.
-- [ ] **Choose a provider in Settings.** Save the choice across restarts and show the active connection.
-- [ ] **Complete first boot with either provider.** Let Hermes users pair after joining Wi-Fi without waiting for Assist.
-- [ ] **Sync the clock over SNTP.** Let users set their time zone without Home Assistant.
-- [ ] **Add local timers and alarms.** Keep them working when the voice provider disconnects.
+- [x] [#18](https://github.com/ragnarok22/mimo/pull/18) Share voice commands, lifecycle and wake capabilities.
+- [x] [#19](https://github.com/ragnarok22/mimo/pull/19) Switch configured desktop providers in Settings and remember the selection.
+- [x] [#20](https://github.com/ragnarok22/mimo/pull/20) Complete desktop first boot with either provider.
+- [x] [#21](https://github.com/ragnarok22/mimo/pull/21) Sync over SNTP and set a time zone independently of Assist.
+- [x] [#22](https://github.com/ragnarok22/mimo/pull/22) Add local timers, daily alarms and chimes.
+- [x] Implement [direct Hermes push-to-talk on ESP32](HERMES.md#esp32-personal-profile). The hardware acceptance test remains open below.
 - [ ] **Support follow-up questions.** Preserve conversation context across turns and let the user end the session.
-- [ ] **Bring Hermes to the ESP32.** Complete a push-to-talk exchange and interrupt playback with Home Assistant offline.
 
 ## January 2027 · First hardware milestone
 
@@ -51,8 +49,9 @@ Use the [1.75C checklist](HARDWARE.md#physical-checks-still-required) and record
 
 - [ ] Confirm the **1.75C** suffix and **32 MB** flash before installation. Check PSRAM, cold boot, display orientation and touch alignment.
 - [ ] Complete a browser install, QR setup and Assist pairing. Check Wi-Fi recovery and saved settings after a restart. Test encrypted OTA separately on the personal profile.
+- [ ] Complete the [Hermes board checklist](HERMES.md#board-checklist) with Home Assistant offline. Interrupt playback and verify the next turn starts cleanly.
 - [ ] Calibrate microphone channels, gain and speaker levels. Check for false wake-ups after playback on the current half-duplex path. Evaluate acoustic echo cancellation for simultaneous capture and playback.
-- [ ] Measure frame times and free memory during voice streaming. Test audio-driven mouth movement on the ESP32, which currently uses synthetic motion.
+- [ ] Measure frame times and free memory during voice streaming. Compare the Hermes PCM-driven mouth motion with the synthetic Assist motion on the board.
 - [ ] Compare local microWakeWord with Home Assistant detection for false activations, latency, bandwidth and memory use.
 - [ ] Measure current during idle, listening, playback and standby. Validate the AXP2101, battery charging, deep sleep and wake sources.
 - [ ] Run the Tailscale tests above and use the results to decide whether to keep the client on the device or use a gateway.

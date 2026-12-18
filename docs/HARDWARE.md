@@ -19,7 +19,7 @@ Pin assignments below come from Waveshare's [1.75C schematic, sheet 1](https://g
 | Shared I²C | SDA 15, SCL 14 | 400 kHz |
 | Capacitive touch | IRQ 11, reset 2 | `0x5A`, both axes mirrored |
 | I²S clocks | MCLK 16, BCLK 9, LRCLK 45 | Shared 16 kHz, 16-bit bus |
-| ES7210 microphone ADC | MCU DIN 10 | `0x40`, left channel for Assist |
+| ES7210 microphone ADC | MCU DIN 10 | `0x40`, left channel for both providers |
 | ES8311 playback | MCU DOUT 8, PA enable 46 | `0x18`, mono, amplifier off at rest |
 | BOOT | 0 | Active-low, pull-up, 30 ms debounce |
 | AXP2101 | Shared I²C | `0x34`, VBUS-good diagnostic; PWR is managed by the PMIC |
@@ -31,7 +31,7 @@ ESPHome warns about strapping pins GPIO0, GPIO45 and GPIO46. These are fixed boa
 
 ## First installation
 
-These steps install the personal profile. For a device you plan to give someone, follow the [QR setup guide](SETUP.md#prepare-a-unit-over-usb) and use only the flash identification check below.
+These steps install the personal Assist profile. For [standalone Hermes](HERMES.md#esp32-personal-profile), complete steps 1 and 2 here, then follow the Hermes guide. For a device you plan to give someone, follow the [QR setup guide](SETUP.md#prepare-a-unit-over-usb) and use only the flash identification check below.
 
 1. Run `make setup`. Edit `wifi_ssid` and `wifi_password` in the generated `secrets.yaml` for a 2.4 GHz network. Keep the random `api_key` and `fallback_password`. `secrets.example.yaml` documents the keys; the generator replaces its placeholders. Back up the local file for future updates.
 2. Connect the board and identify its port, for example with `ls /dev/cu.usbmodem*`. Substitute the actual path:
@@ -49,7 +49,7 @@ These steps install the personal profile. For a device you plan to give someone,
 
 ## Time without Assist
 
-All three firmware profiles share one [SNTP source](../modules/clock.yaml). The default server is `pool.ntp.org`. To use a local server, override `mimo_ntp_server` under `substitutions` in the top-level YAML before building. The paired Home Assistant time source remains available on an isolated LAN.
+All firmware profiles share one [SNTP source](../modules/clock.yaml). The default server is `pool.ntp.org`. To use a local server, override `mimo_ntp_server` under `substitutions` in the top-level YAML before building. The paired Home Assistant time source remains available on an isolated LAN.
 
 After a cold boot, the device needs a valid time source. Once synchronized the system clock continues through network and voice outages. [Choose a time zone](SIMULATOR.md#time-zone) on the device. Automatic mode uses the build system's zone until Home Assistant supplies one. The public build starts in UTC.
 
@@ -58,5 +58,6 @@ After a cold boot, the device needs a valid time source. Once synchronized the s
 - Confirm flash capacity, PSRAM detection, cold boot, USB enumeration and the I²C device addresses.
 - Verify black level, colors, centered edges, brightness control, touch direction and swipe recognition across the full circle.
 - Test actual capture level and channel, speaker output, clock handoff, interruption, voice errors, reconnection and long-turn stability with Home Assistant.
+- [Test Hermes](HERMES.md#board-checklist) with Home Assistant offline, including the first connection after cold boot, interruption and loss of Wi-Fi.
 - Test the local chime at low volume, including a timer ending during capture, wake detection or playback. Verify dismissal releases the speaker and voice can start again.
 - Check amplifier standby, USB status, sleep/wake, settings after power loss, captive provisioning and encrypted OTA. Measure frame pacing and memory while streaming before tuning.

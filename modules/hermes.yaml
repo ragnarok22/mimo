@@ -1,0 +1,44 @@
+external_components:
+  - source:
+      type: local
+      path: ../firmware/components
+    components: [mimo_hermes]
+
+mimo_hermes:
+  id: hermes_voice
+  microphone: mic
+  speaker: output_speaker
+  chat_url: !secret hermes_chat_url
+  audio_url: !secret hermes_audio_url
+  chat_key: !secret hermes_chat_key
+  audio_key: !secret hermes_audio_key
+  model: ${hermes_model}
+  speech_threshold: ${hermes_speech_threshold}
+  silence_ms: ${hermes_silence_ms}
+
+esphome:
+  on_boot:
+    - priority: 210
+      then:
+        - lambda: |-
+            mimo::app.use_provider({mimo::ProviderId::Hermes, false});
+            mimo::app.on_command = [](mimo::Command command) {
+              if (command == mimo::Command::Start) id(hermes_voice).start();
+              if (command == mimo::Command::Stop) {
+                id(hermes_voice).stop();
+                id(amplifier).turn_off();
+              }
+            };
+
+interval:
+  - interval: 20ms
+    then:
+      - lambda: |-
+          const bool ready = esphome::network::is_connected() && id(network_clock).now().is_valid();
+          const auto now = lv_tick_get();
+          id(hermes_voice).tick(mimo::app, ready, now);
+          static mimo::SpeakerChime chime;
+          const bool available = id(mic).is_stopped() && mimo::app.alert_sound();
+          const bool ringing = chime.tick(*id(output_speaker), available, now);
+          const bool enable = mimo::app.is_speaking() || ringing;
+          if (enable != id(amplifier).state) id(amplifier).control(enable);

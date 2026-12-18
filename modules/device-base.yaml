@@ -1,0 +1,20 @@
+packages:
+  board: !include ../boards/waveshare-175c.yaml
+  audio: !include audio.yaml
+  clock: !include clock.yaml
+  display: !include display.yaml
+
+logger:
+  hardware_uart: USB_SERIAL_JTAG
+  level: INFO
+
+esphome:
+  on_boot:
+    - priority: 215
+      then:
+        - lambda: |-
+            mimo::app.on_settings = [](const mimo::Settings& settings, bool sleeping) {
+              id(panel).set_brightness(sleeping ? 12 : settings.brightness * 255 / 100);
+              id(output_speaker).set_volume(settings.volume / 100.0f);
+              id(mic).set_mute_state(settings.muted);
+            };

@@ -37,7 +37,7 @@ Run `make dev-onboard` after [configuring a profile](SIMULATOR.md#choose-a-voice
 
 Only the Python helper reads the configured credentials. They never enter the QR code, the display preferences or the phone page. The simulator remembers the last successful choice for `make dev-live`. Hermes verifies access to the model catalog. A real voice turn still needs working audio services. This uses existing credentials and does not issue a new Hermes token.
 
-The factory image offers the ESPHome pairing flow above until a Hermes firmware adapter is available.
+The public QR image pairs with Assist. [Personal Hermes firmware](HERMES.md#esp32-personal-profile) uses credentials set before flashing and skips the Assist pairing step.
 
 ## Install from the browser
 

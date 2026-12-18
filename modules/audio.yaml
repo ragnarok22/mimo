@@ -1,4 +1,4 @@
-# One clock domain. Assist releases the mic before playing a mono PCM reply.
+# One clock domain. The active provider releases the mic before playing a mono PCM reply.
 i2s_audio:
   id: audio_bus
   i2s_mclk_pin: GPIO16

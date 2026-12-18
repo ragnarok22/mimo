@@ -11,11 +11,6 @@ esphome:
                 id(amplifier).turn_off();
               }
             };
-            mimo::app.on_settings = [](const mimo::Settings& settings, bool sleeping) {
-              id(panel).set_brightness(sleeping ? 12 : settings.brightness * 255 / 100);
-              id(output_speaker).set_volume(settings.volume / 100.0f);
-              id(mic).set_mute_state(settings.muted);
-            };
 
 voice_assistant:
   id: assist
