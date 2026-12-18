@@ -44,12 +44,12 @@ The platform supplies a UTC timestamp and local calendar through `App::sync_cloc
 
 - `schedule.h` owns relative timers, daily alarms and snoozes. Timers subtract unsigned tick deltas across wraparound. Alarms use local calendar minutes and suppress duplicates on the same date during a session.
 - `schedule-editor.h` interprets taps. `time-tools.h` coordinates edits, preferences and the earliest local or remote countdown. `schedule-view.h` renders the controls and alerts.
-- A local alert takes priority over voice. `chime.h` supplies 16 kHz mono samples. The firmware waits for Assist to release the speaker and retries partial writes. The simulator uses a separate SDL output device only during an audible alert.
+- A local alert takes priority over voice. `chime.h` supplies 16 kHz mono samples. The firmware waits for the voice provider to release the speaker and retries partial writes. The simulator uses a separate SDL output device only during an audible alert.
 - The eight-byte preference record holds three daily times, an enable mask and the sound choice. Timer ticks, audio playback and snoozes do not write to flash.
 
 ## Provider boundary
 
-`App::on_command` routes `Start`, `Watch` and `Stop` to the offline simulator, the desktop voice bridge or the ESP32 Assist component. Providers call `connected`, `listening`, `thinking`, `speaking`, `finished` and `failed` on the main loop. `set_amplitude` takes a normalized level from 0 to 1; without measurements the mouth uses a gentle periodic motion. Audio-task callbacks should hand off values to the main loop before touching the UI.
+`App::on_command` routes `Start`, `Watch` and `Stop` to the offline simulator, the desktop voice bridge or the selected ESP32 adapter. Providers call `connected`, `listening`, `thinking`, `speaking`, `finished` and `failed` on the main loop. `set_amplitude` takes a normalized level from 0 to 1; without measurements the mouth uses a gentle periodic motion. Audio-task callbacks should hand off values to the main loop before touching the UI.
 
 The simulator generates syllables and pauses. Hardware uses the direct ESPHome `speaker` path. A pipeline end can precede the last audio samples, so `modules/voice.yaml` observes the component until it stops running. `on_settings` wires panel brightness, software microphone mute and DAC volume. All ESP32 pins, credentials, codecs and network services are outside the host build.
 
@@ -76,6 +76,16 @@ capture, remote STT, a non-streaming Hermes chat turn and remote TTS. No
 Home Assistant service or Kodor process is required. See [Hermes](HERMES.md)
 for endpoint contracts, cancellation limits and experimental setup.
 
+## ESP32 Hermes adapter
+
+[`hermes.yaml`](../hermes.yaml) selects [one voice adapter](../modules/hermes.yaml) at build time. The shared [device package](../modules/device-base.yaml) owns board configuration, I²S, settings, SNTP and the display. The Assist profiles add ESPHome Voice Assistant and Home Assistant timer, card and clock feeds. Both paths use the same app commands, metrics and speaker chime.
+
+The [Hermes component](../firmware/components/mimo_hermes) has three execution contexts.
+
+- The microphone callback feeds bounded 20 ms energy windows in `pcm.h`. It publishes an endpoint or rejection. The main loop waits for the microphone to stop before handing off the recording.
+- One FreeRTOS worker runs `protocol.h` over `https.cpp`. It sends multipart WAV, validates a single chat completion and converts the complete speech response in place. A model probe uses the same worker without starting the mic.
+- `turn.h` runs on the main loop. It publishes progress to the app, handles short nonblocking writes and waits for the speaker to drain. Cancellation stops local audio, invalidates the request and ignores late results. The worker must release the shared PSRAM buffer before another recording can start.
+
 ## First boot
 
 The platform supplies its supported profiles. After Wi-Fi, a desktop session can defer the connection until an explicit choice. The router closes the previous adapter before acknowledging the new selection. The bridge drops callbacks until it receives that acknowledgement. A successful connection commits the selected ID. The offline preview uses sample connection events, and firmware retains the ESPHome pairing instructions when there is no selectable adapter.
@@ -89,6 +99,7 @@ During setup, `App` routes input exclusively to `SetupInput` and blocks voice ac
 ## Regression checks
 
 - `make test` builds each `tests/*-test.cpp` independently. Exercise pure transitions, time wraparound and input boundaries here.
+- `make build-hermes` followed by `make test-hermes` exercises the firmware protocol against a fake HTTP transport using the build’s ArduinoJson headers.
 - `make smoke` runs the SDL scenarios in `tests/smoke/`. Use real input for control paths and wait for observable states. The runner checks restored preferences in a fresh process and exercises setup in both languages.
 - `make test-voice` uses `tests/voice_fixture.py` for loopback HTTP, WebSocket and virtual audio. The suites cover push-to-talk, wake detection and configuration.
 - After `make build-factory`, run `uv run --locked python -m unittest discover -s tests -p 'test_installer.py'` to verify the public image and compare the embedded page with the preview.

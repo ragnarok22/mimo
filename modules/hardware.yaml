@@ -1,11 +1,4 @@
 packages:
-  board: !include ../boards/waveshare-175c.yaml
-  audio: !include audio.yaml
+  device: !include device-base.yaml
   voice: !include voice.yaml
-  clock: !include clock.yaml
   standby: !include standby.yaml
-  display: !include display.yaml
-
-logger:
-  hardware_uart: USB_SERIAL_JTAG
-  level: INFO

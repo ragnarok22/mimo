@@ -44,7 +44,7 @@ Use `make dev-live` to load configured profiles without prompts. Set Assist cred
 
 Mimo remembers the choice on this computer. Switching cancels local recording or playback and disables wake detection until you opt in again. It cannot undo a remote action. Only the selected service connects. If a profile is missing at launch, Mimo uses the first configured profile without overwriting the saved choice.
 
-`make dev-voice` and `make dev-hermes` pin a single service. The offline simulator never reads service credentials. The ESP32 currently offers Assist only.
+`make dev-voice` and `make dev-hermes` pin a single service. The offline simulator never reads service credentials. On the ESP32, choose the [Hermes profile](HERMES.md#esp32-personal-profile) or Assist at build time.
 
 ## Live desktop voice
 

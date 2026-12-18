@@ -29,12 +29,13 @@ For hands-free use, configure a wake word in Home Assistant and press **W** in `
 
 See [Live desktop voice](docs/SIMULATOR.md#live-desktop-voice) for permissions, optional configuration and troubleshooting. Use `make dev` for the offline simulator.
 
-## Talk to Hermes from the Mac (experimental)
+## Talk to Hermes (experimental)
 
 Configure a Hermes profile with working speech-to-text and text-to-speech,
 enable its API server and [Audio API plugin](https://github.com/axAilotl/hermes-audio-api),
-then run `make dev-hermes`. See the [Hermes desktop guide](docs/HERMES.md)
-for credentials, connection options and limitations. Home Assistant is not required.
+then run `make dev-hermes` on the Mac. For a standalone board, build the
+[personal Hermes firmware](docs/HERMES.md#esp32-personal-profile). Both use
+push-to-talk and can run with Home Assistant offline.
 
 ## Set up a new Mimo
 
@@ -52,17 +53,17 @@ Open **Settings → connection status → Clock** to [set the time zone, run up 
 
 ## Display language
 
-Tap **ES** beside the QR code or in Settings for Spanish. Tap **EN** for English, the default. Mimo remembers this choice. The phone page follows your browser and the spoken language follows your Assist pipeline.
+Tap **ES** beside the QR code or in Settings for Spanish. Tap **EN** for English, the default. Mimo remembers this choice. The phone page follows your browser and the spoken language follows your Assist pipeline or Hermes profile.
 
 ![Spanish setup, settings and first question in the native simulator](assets/languages.png)
 
 ## Device
 
-The firmware targets the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with ESP-IDF and ESPHome's official Voice Assistant component. Follow the [hardware guide](docs/HARDWARE.md) before flashing. Personal profiles use `secrets.yaml`. Real voice requests require Home Assistant with an Assist pipeline.
+The firmware targets the **Waveshare ESP32-S3-Touch-AMOLED-1.75C** with ESP-IDF and ESPHome. Follow the [hardware guide](docs/HARDWARE.md) before flashing. Personal profiles use `secrets.yaml`. The default and factory builds use Home Assistant Assist. The Hermes build connects directly over HTTPS.
 
 For travel, the optional [Tailscale profile](docs/TAILSCALE.md) runs on the ESP32 and shows its tailnet IP on the device. Home Assistant needs a route to that address. This experimental build is for personal use. Distribute the QR image to other people.
 
-**Status:** native simulator and ESP32 builds verified on Apple Silicon. Panel orientation, power, audio, provisioning, OTA and live Assist behavior still require physical validation. The similarly named **1.75** has different wiring.
+**Status:** native simulator and ESP32 builds verified on Apple Silicon. Panel orientation, power, audio, provisioning, OTA and live voice behavior still require physical validation. The similarly named **1.75** has different wiring.
 
 | Command | Purpose |
 | --- | --- |
@@ -78,6 +79,9 @@ For travel, the optional [Tailscale profile](docs/TAILSCALE.md) runs on the ESP3
 | `make test-voice` | Check the live path with loopback Assist and Hermes with virtual audio devices |
 | `make simulator` | Compile the simulator only |
 | `make build` | Build personal USB and OTA images with your local credentials |
+| `make build-hermes` | Build the personal [Hermes profile](docs/HERMES.md#esp32-personal-profile) |
+| `make flash-hermes` / `make ota-hermes` | Install over USB or update this profile over Wi-Fi |
+| `make test-hermes` | Run the firmware protocol tests after building Hermes |
 | `make build-tailscale` | Build personal firmware with the pinned Tailscale client |
 | `make flash-tailscale` | Install that profile over USB |
 | `make ota-tailscale` | Keep that profile when updating over local Wi-Fi |

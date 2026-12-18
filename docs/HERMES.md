@@ -1,8 +1,8 @@
-# Experimental desktop Hermes provider
+# Experimental Hermes voice
 
 Mimo connects directly to a Hermes profile using its configured speech providers.
-Home Assistant and Kodor are not required. The offline simulator and `make dev-voice`
-(Assist) remain unchanged; ESP32 firmware is not affected.
+Use the [personal ESP32 image](#esp32-personal-profile) or the [desktop simulator](#macos).
+Neither requires Home Assistant or Kodor.
 
 ## Server contract and limitations
 
@@ -13,7 +13,7 @@ Home Assistant and Kodor are not required. The offline simulator and `make dev-v
   plugin, listed in the Hermes marketplace at commit
   `079c6c21e73257c34247e8314c0f0aa4270d1f5f`. It exposes OpenAI-compatible
   `POST /v1/audio/transcriptions` (multipart WAV) and `POST /v1/audio/speech`
-  (JSON, WAV response) using the profile's STT and TTS. It uses private Hermes
+  (JSON, WAV on desktop or PCM on the board) using the profile's STT and TTS. It uses private Hermes
   helpers and is experimental. Verify the installed plugin and Hermes version
   before using. It listens separately from the text server by default.
 - The native desktop dashboard exposes different authenticated audio routes;
@@ -45,6 +45,72 @@ ssh -N -L 8642:127.0.0.1:8642 -L 8643:127.0.0.1:8643 user@hermes-host
 
 Restart the gateway according to your deployment after configuration. The plugin
 requires ffmpeg when the configured TTS provider cannot directly output WAV.
+
+## ESP32 personal profile
+
+Use this experimental build on a private **Waveshare ESP32-S3-Touch-AMOLED-1.75C**.
+It boots directly into Hermes. The public installer, factory QR and other personal
+profiles still use Assist. Switching providers on the board requires a different build.
+
+1. Set up Hermes as above and install **ffmpeg on the Hermes host** for PCM conversion.
+   Route the two API bases through an HTTPS proxy reachable from the board's Wi-Fi.
+   Restrict access to the routes above. The hostname and chain must validate against
+   the ESP-IDF certificate bundle. A loopback SSH tunnel on your Mac is only useful
+   for the desktop client.
+2. Follow steps 1 and 2 of [first installation](HARDWARE.md#first-installation)
+   to configure Wi-Fi and verify the board and flash capacity. Keep the ESPHome
+   API key for encrypted OTA. Append four entries to the ignored `secrets.yaml`.
+
+   ```yaml
+   hermes_chat_url: "https://chat.example.com/v1"
+   hermes_audio_url: "https://audio.example.com/v1"
+   hermes_chat_key: "REPLACE_WITH_PROFILE_API_KEY"
+   hermes_audio_key: "REPLACE_WITH_AUDIO_API_KEY"
+   ```
+
+3. Set `hermes_model` in [hermes.yaml](../hermes.yaml) to the ID reported by
+   `GET /v1/models` (default `hermes-agent`). Both endpoints must end in `/v1`.
+   For isolated networks, set `mimo_ntp_server` under `substitutions` to a reachable
+   time server. The device waits for valid time to check certificate dates.
+4. Build and install over USB. Substitute the actual port. To update later, use
+   `make ota-hermes HOST=mimo-hermes.local`.
+
+   ```sh
+   make build-hermes
+   make flash-hermes PORT=/dev/cu.usbmodem101
+   ```
+
+**Keep the generated files private.** The build embeds Wi-Fi and bearer credentials
+in the image. Use a restricted Hermes profile. Revoke the keys if a device or
+image is lost. Credentials are never entered on the phone page.
+
+### Talking to the board
+
+The connection indicator confirms Wi-Fi, a valid clock and an authenticated model
+lookup. Audio services are first exercised when you speak. Tap the face or press
+BOOT once, speak and pause. Tap again to interrupt. Mute and local time alerts
+also stop a turn. There is no wake-word capture or conversation history in this profile.
+
+- The mic records mono 16 kHz. Six consecutive 20 ms frames must meet
+  `hermes_speech_threshold` (RMS amplitude, default 400). Adjust this and
+  `hermes_silence_ms` (default 700) in `hermes.yaml` for the room. Five seconds
+  without speech or 15 seconds without an endpoint discards the recording.
+- The worker sends one WAV, one chat prompt and one synthesis request. Text is
+  limited to 4096 UTF-8 bytes per message and JSON responses to 32 KiB.
+  Mimo buffers up to 60 seconds of raw 24 kHz mono signed 16-bit PCM in PSRAM
+  (2,880,000 bytes) and converts it to 16 kHz before playback. The entire reply
+  must arrive before sound starts. Audio and transcripts stay out of flash and logs.
+- Failed requests trigger a fresh catalog check after 10 seconds. A cancelled
+  request can finish on the server. Mimo discards late audio and never automatically
+  repeats a command. Check a tool's effect before repeating it yourself.
+
+### Board checklist
+
+Physical verification is pending. With Home Assistant offline, cold boot and wait
+for the Hermes indicator. Ask a harmless short question, verify the audible reply,
+mouth motion and return to idle. Interrupt during capture, chat and playback.
+Check mute, a local timer interrupting speech, a wrong key, Wi-Fi loss and recovery.
+Confirm no stale reply or duplicate action and measure first audio and free memory.
 
 ## macOS
 
@@ -90,19 +156,23 @@ Cancellation closes the microphone/HTTP client or playback locally and suppresse
 late callbacks. A remote Hermes tool may still execute after the client disconnects;
 there is no guaranteed remote rollback/cancel contract in this prototype. Do not
 retry an uncertain request automatically. No pairing, native live calls, tool
-catalog, notifications, remote revocation or ESP32 changes are included.
+catalog, notifications or remote revocation are included.
 
 ## Checks
 
 ```sh
 make test
+# After configuring the ESP32 profile
+make build-hermes
+make test-hermes
+uv run --locked python -m unittest discover -s tests -p 'test_hermes_firmware.py' -v
 make smoke
 make test-voice
 # Isolated provider suite, no simulator build required:
 uv run --locked --group voice python -m unittest discover -s tests -p 'test_voice_hermes.py' -v
 ```
 
-The existing Linux CI `make test-voice` discovers the new test module along with
-Assist tests. Loopback fixtures exercise complete turns, authentication, redirects,
+The firmware tests use simulated audio and HTTP responses. Linux CI also runs
+`make test-voice` for both desktop providers. Loopback fixtures exercise complete turns, authentication, redirects,
 partial replies, cancelled capture, cancelled chat and cancelled playback, and wake
 refusal. They do not demonstrate live Hermes interoperability or macOS audio.

@@ -3,11 +3,12 @@ FORMAT := uv run --locked clang-format
 CXXFLAGS := -std=c++20 -Wall -Wextra -Wpedantic -Werror -Icomponents -Isimulator
 LOGIC_TESTS := $(wildcard tests/*-test.cpp)
 SOURCES := $(wildcard factory/components/captive_portal/*.cpp factory/components/captive_portal/*.h \
-                      components/mimo/*.h simulator/*.h tests/*.h tests/smoke/*.h) $(LOGIC_TESTS)
+                      firmware/components/mimo_hermes/*.cpp firmware/components/mimo_hermes/*.h \
+                      components/mimo/*.h simulator/*.h tests/*.h tests/smoke/*.h tests/firmware/*.cpp) $(LOGIC_TESTS)
 PORT ?= $(firstword $(wildcard /dev/cu.usbmodem* /dev/ttyACM*))
 HOST ?= mimo.local
 
-.PHONY: setup dev dev-setup dev-voice dev-live dev-onboard dev-hermes voice-check test-voice simulator build build-factory build-tailscale flash-factory flash flash-tailscale ota ota-tailscale logs test smoke lint format clean help
+.PHONY: setup dev dev-setup dev-voice dev-live dev-onboard dev-hermes voice-check test-voice test-hermes simulator build build-factory build-hermes flash-hermes ota-hermes build-tailscale flash-factory flash flash-tailscale ota ota-tailscale logs test smoke lint format clean help
 
 setup: ## Install development dependencies and initialize local secrets
 	@command -v uv >/dev/null || brew install uv
@@ -49,6 +50,22 @@ build: ## Build personal firmware with local credentials and OTA
 
 build-factory: ## Build the universal QR setup image without local secrets
 	$(ESPHOME) compile factory.yaml
+
+build-hermes: ## Build the personal Hermes voice profile
+	$(ESPHOME) compile hermes.yaml
+
+test-hermes: ## Test the ESP32 protocol with the ArduinoJson headers from build-hermes
+	@mkdir -p .build
+	$(CXX) $(CXXFLAGS) -isystem .esphome/build/mimo-hermes/managed_components/bblanchon__arduinojson/src tests/firmware/hermes-protocol.cpp -o .build/hermes-protocol
+	.build/hermes-protocol
+
+flash-hermes: build-hermes ## Install the Hermes profile over USB (PORT=...)
+	@test -n "$(PORT)" || (echo "Connect USB or set PORT=/dev/cu.usbmodem…"; exit 1)
+	$(ESPHOME) upload hermes.yaml --device "$(PORT)"
+
+ota-hermes: HOST = mimo-hermes.local
+ota-hermes: build-hermes ## Update the Hermes profile over Wi-Fi (HOST=...)
+	$(ESPHOME) upload hermes.yaml --device "$(HOST)"
 
 build-tailscale: ## Build the optional personal Tailscale profile
 	$(ESPHOME) compile tailscale.yaml

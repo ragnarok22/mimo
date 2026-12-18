@@ -30,7 +30,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [build, build-factory, build-tailscale]
+        target: [build, build-factory, build-tailscale, build-hermes]
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
@@ -43,4 +43,18 @@ jobs:
         name: Add an inert placeholder for compilation
         run: |
           printf '\ntailscale_auth_key: "ci-only"\n' >> secrets.yaml
+      - if: matrix.target == 'build-hermes'
+        name: Use non-routable Hermes endpoints for compilation
+        run: |
+          cat >> secrets.yaml <<'EOF'
+
+          hermes_chat_url: "https://chat.invalid/v1"
+          hermes_audio_url: "https://audio.invalid/v1"
+          hermes_chat_key: "ci-chat"
+          hermes_audio_key: "ci-audio"
+          EOF
       - run: make ${{ matrix.target }}
+      - if: matrix.target == 'build-hermes'
+        run: |
+          make test-hermes
+          uv run --locked python -m unittest discover -s tests -p 'test_hermes_firmware.py' -v
