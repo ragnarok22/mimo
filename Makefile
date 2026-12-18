@@ -7,7 +7,7 @@ SOURCES := $(wildcard factory/components/captive_portal/*.cpp factory/components
 PORT ?= $(firstword $(wildcard /dev/cu.usbmodem* /dev/ttyACM*))
 HOST ?= mimo.local
 
-.PHONY: setup dev dev-setup dev-voice dev-live dev-hermes voice-check test-voice simulator build build-factory build-tailscale flash-factory flash flash-tailscale ota ota-tailscale logs test smoke lint format clean help
+.PHONY: setup dev dev-setup dev-voice dev-live dev-onboard dev-hermes voice-check test-voice simulator build build-factory build-tailscale flash-factory flash flash-tailscale ota ota-tailscale logs test smoke lint format clean help
 
 setup: ## Install development dependencies and initialize local secrets
 	@command -v uv >/dev/null || brew install uv
@@ -23,6 +23,9 @@ dev-setup: simulator ## Preview first boot and the mobile page with sample data
 
 dev-voice: simulator ## Run the simulator with a microphone and Home Assistant Assist
 	uv run --locked --group voice python -m voice .esphome/build/mimo-simulator/.pioenvs/mimo-simulator/program
+
+dev-onboard: simulator ## Choose and connect a real voice profile after network setup
+	uv run --locked --group voice python -m voice --onboard .esphome/build/mimo-simulator/.pioenvs/mimo-simulator/program
 
 dev-live: simulator ## Select a configured voice provider in Settings
 	uv run --locked --group voice python -m voice --live .esphome/build/mimo-simulator/.pioenvs/mimo-simulator/program

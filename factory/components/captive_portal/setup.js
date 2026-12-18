@@ -2,7 +2,7 @@ const $ = (id) => document.getElementById(id);
 const strings = {
   en: {
     hello: "Hi, I’m Mimo",
-    intro: "Choose the 2.4 GHz Wi-Fi network I’ll use to reach Home Assistant.",
+    intro: "Choose the 2.4 GHz Wi-Fi network for Mimo.",
     netLabel: "Your Wi-Fi",
     other: "Other network",
     list: "Choose from list",
@@ -20,7 +20,9 @@ const strings = {
     handoff: "Check Mimo’s screen",
     after:
       "When Wi-Fi connects, return your phone to your home network. Open Home Assistant → Settings → Devices & services and add the discovered ESPHome device.",
-    add: "Simulate adding to Home Assistant",
+    choose: "Choose a simulated voice provider.",
+    hermes: "Simulate Hermes",
+    add: "Simulate Home Assistant",
     ready: "Now tap my face",
     ask: "Try asking “What time is it?”",
     again: "Restart preview",
@@ -28,7 +30,7 @@ const strings = {
   },
   es: {
     hello: "Hola, soy Mimo",
-    intro: "Elige la red Wi-Fi de 2,4 GHz que usaré para conectarme a Home Assistant.",
+    intro: "Elige la red Wi-Fi de 2,4 GHz para Mimo.",
     netLabel: "Tu red Wi-Fi",
     other: "Otra red",
     list: "Ver redes",
@@ -46,7 +48,9 @@ const strings = {
     handoff: "Mira la pantalla de Mimo",
     after:
       "Cuando se conecte, vuelve a la red de casa en tu móvil. Abre Home Assistant → Ajustes → Dispositivos y servicios y añade el dispositivo ESPHome detectado.",
-    add: "Simular alta en Home Assistant",
+    choose: "Elige un proveedor de voz simulado.",
+    hermes: "Simular Hermes",
+    add: "Simular Home Assistant",
     ready: "Ahora toca mi cara",
     ask: "Prueba a preguntarme «¿Qué hora es?»",
     again: "Reiniciar simulación",
@@ -86,9 +90,11 @@ function render() {
   $("hello").hidden = $("intro").hidden = phase !== "form";
   $("connect").disabled = !loaded || !(manual ? $("manual").value : selected);
   put("nextTitle", t(phase === "ready" ? "ready" : phase === "joining" ? "joining" : "handoff"));
-  put("nextText", t(phase === "ready" ? "ask" : "after"));
+  put("nextText", t(phase === "ready" ? "ask" : preview ? "choose" : "after"));
   $("device").hidden = phase === "ready";
   $("previewTap").hidden = !preview || phase === "joining";
+  $("previewHermes").hidden = !preview || phase !== "handoff";
+  put("previewHermes", t("hermes"));
   put("previewTap", t(phase === "ready" ? "again" : "add"));
 }
 function selectNetwork(item, element) {
@@ -169,16 +175,18 @@ $("manualToggle").onclick = () => {
   }
 };
 $("manual").oninput = render;
-$("previewTap").onclick = async () => {
+async function pairPreview(key) {
   if (phase === "ready") {
     await mock("r");
     location.reload();
     return;
   }
-  await mock("a");
+  await mock(key);
   phase = "ready";
   render();
-};
+}
+$("previewTap").onclick = () => pairPreview("a");
+$("previewHermes").onclick = () => pairPreview("h");
 $("form").onsubmit = async (event) => {
   event.preventDefault();
   if (!loaded || phase !== "form") return;

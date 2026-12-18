@@ -58,6 +58,14 @@ private:
         return Action::SetupChanged;
       }
     }
+    if (setup.step == Step::Choose && x >= 78 && x <= 388) {
+      for (unsigned i = 0; i < ProviderOptions::order.size(); ++i)
+        if (std::abs(y - Onboarding::row(i)) <= 29 && setup.choose(ProviderOptions::order[i]))
+          return Action::Pair;
+    }
+    if (setup.step == Step::Link && setup.profiles.available && x >= 110 && x <= 356 && y >= 325 &&
+        y <= 398)
+      return Action::ChooseAgain;
     if (x < 110 || x > 356 || y < 328 || y > 401)
       return Action::None;
     switch (setup.step) {

@@ -51,7 +51,7 @@ class Preview(BaseHTTPRequestHandler):
         if (
             self.headers.get("Origin") != self.server.origin
             or self.headers.get("X-Mimo-Setup") != "1"
-            or self.path not in {"/j", "/e", "/w", "/a", "/r"}
+            or self.path not in {"/j", "/e", "/w", "/a", "/h", "/r"}
             or self.headers.get("Content-Length", "0") != "0"
         ):
             self.send_error(403)

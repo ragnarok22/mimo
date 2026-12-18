@@ -40,6 +40,9 @@ class VoiceRouter:
 
     async def select(self, key, generation):
         await self.close()
+        if key == 0:  # Leave onboarding without connecting to another service.
+            self.emit("P", generation, key)
+            return
         if key not in self.options:
             self.emit("-")
             return

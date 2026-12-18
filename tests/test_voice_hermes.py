@@ -268,6 +268,22 @@ class HermesTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.until("E"), ("E", 1, 0))
         self.assertEqual(self.requests, ["stt", "chat"])
 
+    async def test_native_first_boot_without_assist(self):
+        from voice.__main__ import launch_profiles
+
+        program = ".esphome/build/mimo-check/.pioenvs/mimo-check/program"
+        with (
+            tempfile.TemporaryDirectory() as prefs,
+            patch.dict(os.environ, SDL_VIDEODRIVER="dummy", ESPHOME_PREFDIR=prefs),
+        ):
+            code = await asyncio.wait_for(
+                launch_profiles(program, [(Hermes, self.config)], self.audio, onboard=True),
+                15,
+            )
+        self.assertEqual(code, 0)
+        self.assertEqual(self.requests, [])
+        self.assertTrue(self.audio.closed)
+
     async def test_native_simulator(self):
         program = ".esphome/build/mimo-check/.pioenvs/mimo-check/program"
         if not Path(program).is_file():

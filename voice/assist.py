@@ -7,9 +7,16 @@ from contextlib import aclosing
 import aiohttp
 import miniaudio
 
-from .provider import Profile, ProviderId, VoiceProvider
 from .pipeline import PipelineRun, RunRejected
-from .transport import Config, VoiceError, connection, download, list_pipelines, speech_chunks
+from .provider import Profile, ProviderId, VoiceProvider
+from .transport import (
+    Config,
+    VoiceError,
+    connection,
+    download,
+    list_pipelines,
+    speech_chunks,
+)
 
 # Keep the original import surface for desktop clients.
 __all__ = ["Assist", "Config", "VoiceError", "download", "list_pipelines"]
