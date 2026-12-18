@@ -18,10 +18,6 @@ external_components:
     components: [tailscale]
     refresh: never
 
-time:
-  - platform: sntp
-    timezone: UTC
-
 tailscale:
   auth_key: !secret tailscale_auth_key
   hostname: mimo-vpn

@@ -30,6 +30,14 @@ public:
     screen_.redraw();
   }
 
+  Zone zone() const { return prefs_.zone; }
+  void sync_clock(std::time_t epoch, Clock local) {
+    screen_.sample = {epoch, local};
+    standby.set_time(screen_.sample.at(prefs_.zone));
+    if (page() == Page::Clock)
+      screen_.redraw();
+  }
+
   Standby standby;
   Metrics metrics;
   void mark(Mark stage) { metrics.mark(stage, lv_tick_get()); }
@@ -170,6 +178,8 @@ public:
     const auto now = lv_tick_get();
     assistant_.activity(now);
     if (screen_.navigation.go(next, now)) {
+      if (next == Page::Clock)
+        screen_.clock_editor.draft = prefs_.zone;
       controls_.cancel();
       screen_.redraw();
       prefs_.commit();
@@ -257,7 +267,7 @@ private:
     if (point->phase == Phase::Press && screen_.navigation.sliding())
       return;
     const bool release = point->phase == Phase::Release && controls_.down();
-    execute(controls_.handle(*point, page(), prefs_.settings, prefs_.style));
+    execute(controls_.handle(*point, page(), prefs_.settings, prefs_.style), point->x, point->y);
     if (release) {
       if (state() != State::Sleeping)
         assistant_.activity(point->now);
@@ -265,7 +275,7 @@ private:
     }
   }
 
-  void execute(Action action) {
+  void execute(Action action, int x = 0, int y = 0) {
     auto& s = prefs_.settings;
     switch (action) {
     case Action::None:
@@ -280,6 +290,15 @@ private:
       return navigate(Page::Style);
     case Action::Info:
       return navigate(Page::Info);
+    case Action::Clock:
+      return navigate(Page::Clock);
+    case Action::Detail:
+      if (page() == Page::Clock && screen_.clock_editor.tap(x, y)) {
+        prefs_.set_zone(screen_.clock_editor.draft);
+        standby.set_time(screen_.sample.at(prefs_.zone));
+        return navigate(Page::Info);
+      }
+      break;
     case Action::Metrics:
       return navigate(Page::Metrics);
     case Action::Provider:

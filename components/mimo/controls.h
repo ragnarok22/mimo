@@ -104,13 +104,15 @@ private:
   static Action tap(Page page, int x, int y, Appearance& style) {
     if (page == Page::Face)
       return Action::Talk;
-    if (page == Page::Info && std::abs(x - 233) <= 98 && std::abs(y - 112) <= 22)
-      return Action::Metrics;
+    if (page == Page::Info && std::abs(x - 233) <= 145 && std::abs(y - 112) <= 22)
+      return x <= 233 ? Action::Metrics : Action::Clock;
     if (x < 165 && y < (page == Page::Settings ? 96 : 99)) {
-      if (page == Page::Metrics)
+      if (page == Page::Metrics || page == Page::Clock)
         return Action::Info;
       return page == Page::Settings ? Action::Home : Action::Settings;
     }
+    if (page == Page::Clock)
+      return Action::Detail;
     if (page == Page::Style) {
       if (std::abs(x - 233) <= 122 && std::abs(y - 387) <= 24)
         return Action::Dial;

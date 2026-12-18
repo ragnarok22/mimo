@@ -17,10 +17,14 @@ public:
   Settings settings;
   Appearance style;
   Locale locale;
+  Zone zone;
   Dial dial = Dial::Digital;
   bool wake_available = false, wake_enabled = false;
 
   void load() {
+    zone_pref_ = record<Zone>(0x4D494D07);
+    if (!zone_pref_.load(&zone) || !zone.valid())
+      zone = {};
     provider_pref_ = record<ProviderId>(0x4D494D06);
     provider_pref_.load(&preferred);
     dial_pref_ = record<Dial>(0x4D494D05);
@@ -60,6 +64,11 @@ public:
       write(wake_pref_, static_cast<uint8_t>(enabled), "wake preference");
   }
 
+  void set_zone(Zone value) {
+    if (value.valid() && value != zone && write(zone_pref_, value, "time zone"))
+      zone = value;
+  }
+
   void prefer(ProviderId id) {
     if (preferred != id && write(provider_pref_, id, "voice provider"))
       preferred = id;
@@ -96,7 +105,8 @@ private:
     return false;
   }
 
-  Record provider_pref_, settings_pref_, wake_pref_, language_pref_, style_pref_, dial_pref_;
+  Record zone_pref_, provider_pref_, settings_pref_, wake_pref_, language_pref_, style_pref_,
+      dial_pref_;
   Settings saved_settings_;
   Appearance saved_style_;
   bool persist_wake_ = false;

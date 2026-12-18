@@ -26,6 +26,8 @@ enum class Action {
   Info,
   Style,
   Metrics,
+  Clock,
+  Detail,
   Provider,
   Language,
   Mute,

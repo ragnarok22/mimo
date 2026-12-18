@@ -36,6 +36,10 @@ LVGL runs a 16 ms animation timer. Unchanged poses skip redraws; facial updates 
 
 `settings-view.h` lays out controls within the usable chords of the circle. Settings apply during a drag and commit on release or navigation. Unchanged records skip the write. The original volume, brightness, motion, mute and timeout values retain their five-byte record. Language, wake preference, appearance and standby dial each use separate keys. If the stored layout changes, provide a migration or assign a new key in `user-preferences.h`.
 
+## Clock
+
+The platform supplies a UTC timestamp and local calendar through `App::sync_clock`. The simulator reads its host clock. [Firmware](../modules/clock.yaml) reads the ESPHome system clock, which SNTP and Home Assistant can both synchronize. `ClockSample` applies the user's quarter-hour offset with UTC calendar arithmetic. `ClockEditor` keeps changes in a draft until Save. A separate preference record preserves the existing standby dial and settings.
+
 ## Provider boundary
 
 `App::on_command` routes `Start`, `Watch` and `Stop` to the offline simulator, the desktop voice bridge or the ESP32 Assist component. Providers call `connected`, `listening`, `thinking`, `speaking`, `finished` and `failed` on the main loop. `set_amplitude` takes a normalized level from 0 to 1; without measurements the mouth uses a gentle periodic motion. Audio-task callbacks should hand off values to the main loop before touching the UI.

@@ -113,9 +113,17 @@ The desktop client makes a direct [Assist pipeline](https://developers.home-assi
 
 Use the moon in Settings to choose the idle delay, or Never. In **Face & color**, tap **Standby** to cycle Digital, Analog and the original sleeping face. The first tap wakes without starting a turn. Wake detection, when enabled, keeps its amber indicator and can wake Mimo into a conversation.
 
-Press **6** in the offline simulator to preview the saved choice with the Mac's clock. A clock appears only after the hardware has received valid time from Home Assistant. The device dims the panel, shifts the clock a few pixels each minute and leaves the CPU and network running. An active voice session never times out to standby.
+Press **6** in the offline simulator to preview the saved choice. On the board the clock appears once SNTP or a paired Home Assistant provides valid time. The device dims the panel, shifts the clock a few pixels each minute and leaves the CPU and network running. An active voice session never times out to standby.
 
 On the ESP32, the soonest running Assist timer appears with a countdown ring. Paused timers are skipped. Completion shows a visual notice for 12 seconds. This feature provides no audible alarm. The desktop Assist client has no satellite timer feed.
+
+### Time zone
+
+Open **Settings → connection status → Clock**. In automatic mode Mimo follows the computer or the firmware's local time zone. A paired Home Assistant can supply the device zone. To set a fixed offset, use the one-hour and 15-minute buttons, then tap **Save**. Edits start from UTC in automatic mode. For Paramaribo, tap **-1 h** three times for **UTC-03:00**. The back arrow discards changes.
+
+![Time zone preview in the simulator](../assets/clock-zone.png)
+
+The offset persists across restarts and never changes the host clock. Fixed offsets do not follow daylight saving. Select **Use automatic** and save to follow the platform again.
 
 ### Optional Home Assistant cards
 

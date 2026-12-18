@@ -76,7 +76,8 @@ inline void start_simulator(esphome::sdl::Sdl* panel, lv_obj_t* stage, lv_obj_t*
         auto now = std::time(nullptr);
         std::tm local{};
         if (localtime_r(&now, &local))
-          app.standby.set_time({local.tm_hour, local.tm_min, local.tm_mday, local.tm_mon + 1});
+          app.sync_clock(now, {local.tm_hour, local.tm_min, local.tm_mday, local.tm_mon + 1,
+                               local.tm_year + 1900});
       },
       1000, nullptr);
   lv_obj_set_style_bg_color(lv_screen_active(), lv_color_hex(0x202c36), 0);

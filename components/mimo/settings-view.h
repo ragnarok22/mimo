@@ -30,8 +30,10 @@ struct SettingsView {
            white, title);
     if (page == Page::Info) {
       const auto [device, provider, can_switch, can_reset, wake_available, wake_enabled] = info;
-      p.pill(233, 112, 192, 40, surface);
-      p.text(137, 112, 192, t("Metrics  >", "Métricas  >"), cyan);
+      p.pill(158, 112, 138, 40, surface);
+      p.text(89, 112, 138, t("Metrics", "Métricas"), cyan);
+      p.pill(308, 112, 138, 40, surface);
+      p.text(239, 112, 138, t("Clock", "Reloj"), cyan);
       if (can_switch) {
         p.pill(233, 178, 302, 46, surface);
         p.text(92, 178, 282, provider, cyan);
