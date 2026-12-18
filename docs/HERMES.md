@@ -46,6 +46,10 @@ ssh -N -L 8642:127.0.0.1:8642 -L 8643:127.0.0.1:8643 user@hermes-host
 Restart the gateway according to your deployment after configuration. The plugin
 requires ffmpeg when the configured TTS provider cannot directly output WAV.
 
+## ESP32 USB release
+
+The [prebuilt Hermes image](RELEASES.md) collects connection settings on the device’s local phone page. Use it for USB installation without compiling secrets into a private binary. The following personal profile instead supports encrypted OTA and uses build-time settings.
+
 ## ESP32 personal profile
 
 Use this experimental build on a private **Waveshare ESP32-S3-Touch-AMOLED-1.75C**.
@@ -68,7 +72,7 @@ profiles still use Assist. Switching providers on the board requires a different
    hermes_audio_key: "REPLACE_WITH_AUDIO_API_KEY"
    ```
 
-3. Set `hermes_model` in [hermes.yaml](../hermes.yaml) to the ID reported by
+3. Set `hermes_model` under `substitutions` in [hermes.yaml](../hermes.yaml) to the ID reported by
    `GET /v1/models` (default `hermes-agent`). Both endpoints must end in `/v1`.
    For isolated networks, set `mimo_ntp_server` under `substitutions` to a reachable
    time server. The device waits for valid time to check certificate dates.

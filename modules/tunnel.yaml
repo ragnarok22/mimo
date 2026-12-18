@@ -1,0 +1,34 @@
+esp32:
+  framework:
+    sdkconfig_options:
+      CONFIG_LWIP_TCPIP_TASK_STACK_SIZE: "6144"
+
+external_components:
+  - source:
+      type: git
+      url: https://github.com/Csontikka/esphome-tailscale.git
+      ref: aefca52d892d42d6f39018a3b3a05cec6e0824f6  # v0.5.38
+    components: [tailscale]
+    refresh: never
+
+tailscale:
+  id: vpn
+  hostname: mimo-vpn
+  disable_telemetry: true
+  derp_tls_verify: true
+
+binary_sensor:
+  - platform: tailscale
+    connected:
+      name: Tailscale connected
+    key_expiry_warning:
+      name: Tailscale key expiry warning
+
+text_sensor:
+  - platform: tailscale
+    ip_address:
+      name: Tailscale IP
+      on_value:
+        - lambda: mimo::app.set_tailnet_ip(x);
+    ha_connection_route:
+      name: Home Assistant connection route

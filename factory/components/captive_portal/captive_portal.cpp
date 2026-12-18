@@ -3,6 +3,11 @@
 #include "esphome/components/wifi/wifi_component.h"
 #include "esphome/core/application.h"
 #include "esphome/core/helpers.h"
+#include "esphome/core/preferences.h"
+#ifdef USE_API_NOISE
+#include "esphome/components/api/api_server.h"
+#include <mbedtls/base64.h>
+#endif
 
 namespace esphome::captive_portal {
 
@@ -14,6 +19,19 @@ CaptivePortal::CaptivePortal() {
 void CaptivePortal::setup() {
   web_server_base::global_web_server_base->add_handler(this);
   disable_loop();
+}
+
+static auto storage(Mode mode) {
+  return global_preferences->make_preference<Profile>(0x4D495101 + static_cast<uint32_t>(mode));
+}
+
+bool CaptivePortal::restore_profile() {
+  if (!apply_profile)
+    return true;
+  if (!storage(mode_).load(&profile_))
+    return false;
+  apply_profile(profile_);
+  return true;
 }
 
 bool CaptivePortal::enable_wifi(bool paired, mimo::SetupWifi& setup) {
@@ -57,6 +75,8 @@ void CaptivePortal::connected() {
   char actual[wifi::SSID_BUFFER_SIZE];
   if (!candidate_.empty() && candidate_ == radio->wifi_ssid_to(actual) &&
       candidate_ == sta.get_ssid().str()) {
+    if (apply_profile)
+      storage(mode_).save(&profile_);
     radio->save_wifi_sta(sta.get_ssid().str(), sta.get_password().str());
   }
   candidate_.clear();
@@ -96,7 +116,7 @@ void CaptivePortal::join(AsyncWebServerRequest* request) {
   // Only the local page sends this header. The server also checks the browser origin.
   const auto header = request->get_header("X-Mimo-Setup");
   if (!header || *header != "1" || request->contentLength() == 0 ||
-      request->contentLength() > 384) {
+      request->contentLength() > (mode_ == Mode::Factory ? 384 : 4096)) {
     request->send(400);
     return;
   }
@@ -107,17 +127,50 @@ void CaptivePortal::join(AsyncWebServerRequest* request) {
     request->send(400);
     return;
   }
+  auto fields = std::make_shared<Profile>();
+  if (!fields->parse(mode_, *request)) {
+    request->send(400);
+    return;
+  }
+  std::array<uint8_t, 32> psk{};
+#ifdef USE_API_NOISE
+  if (mode_ == Mode::Assist || mode_ == Mode::Tailscale) {
+    const auto encoded = request->arg("api_key");
+    size_t written = 0;
+    if (encoded.size() != 44 ||
+        mbedtls_base64_decode(psk.data(), psk.size(), &written,
+                              reinterpret_cast<const uint8_t*>(encoded.data()),
+                              encoded.size()) != 0 ||
+        written != psk.size() || noise::NoiseContext::is_all_zeros(psk)) {
+      request->send(400);
+      return;
+    }
+  }
+#endif
   if (pending_.exchange(true)) {
     request->send(409);
     return;
   }
   retry_ = false;
   request->send(200, "text/plain", "Connecting");
-  // Never start Wi-Fi or touch NVS on the HTTP task. Persist only on a confirmed join.
-  defer([this, ssid, key] {
+  // Install the API key before starting the station. Persist Wi-Fi and the other
+  // profile fields after a confirmed join. Keep all NVS writes on the main loop.
+  defer([this, ssid, key, fields, psk] {
     if (!is_active() || wifi::global_wifi_component->is_connected()) {
       pending_ = false;
       return;
+    }
+#ifdef USE_API_NOISE
+    if ((mode_ == Mode::Assist || mode_ == Mode::Tailscale) &&
+        !api::global_api_server->save_noise_psk(psk)) {
+      retry_ = true;
+      pending_ = false;
+      return;
+    }
+#endif
+    if (apply_profile) {
+      profile_ = *fields;
+      apply_profile(profile_);
     }
     candidate_ = ssid;
     wifi::WiFiAP sta;

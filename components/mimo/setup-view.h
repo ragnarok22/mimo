@@ -80,6 +80,11 @@ struct SetupView {
         line(249, t("Check your profile", "Comprueba tu perfil"));
       }
       button(t("Choose again", "Volver a elegir"));
+    } else if (step == Step::Link && setup.selected == ProviderId::Hermes) {
+      heading("Hermes");
+      line(210, t("Waiting for time and server", "Esperando hora y servidor"));
+      line(249, t("Check your profile", "Comprueba tu perfil"));
+      p.text(80, 375, 306, t("Start over", "Empezar de nuevo"), coral);
     } else if (step == Step::Link) {
       heading(t("Wi-Fi connected", "Wi-Fi conectado"));
       line(183, t("Home Assistant > Settings", "Home Assistant > Ajustes"));

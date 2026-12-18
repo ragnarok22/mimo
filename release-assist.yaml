@@ -1,0 +1,9 @@
+# USB variant with an explicit per-device ESPHome key supplied during QR setup.
+packages:
+  base: !include factory.yaml
+
+esphome:
+  name: mimo-assist
+
+captive_portal:
+  profile: assist

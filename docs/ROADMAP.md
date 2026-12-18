@@ -21,7 +21,7 @@ The desktop simulator can switch between Assist and Hermes. The ESP32 uses a ded
 | Area | Already in place | Missing |
 | --- | --- | --- |
 | [Voice providers](ARCHITECTURE.md#provider-boundary) | Shared commands and capabilities. Switch configured profiles in the simulator. Personal ESP32 images select Assist or Hermes at build time. | Switching profiles on the board without reflashing. |
-| [First boot](SETUP.md#on-your-phone) | QR and Wi-Fi setup for factory Assist. The desktop can finish setup with either profile. The personal Hermes image skips Assist pairing. | Securely set up Hermes credentials on the factory image without a personal build. |
+| [First boot](SETUP.md#on-your-phone) | QR and Wi-Fi setup for factory Assist. The desktop can finish setup with either profile. The personal Hermes image skips Assist pairing. | The [Hermes USB release](RELEASES.md) accepts credentials on the phone. Verify on hardware and add provider selection to the universal installer. |
 | [Power management](HARDWARE.md) | USB power detection through the AXP2101, display dimming and amplifier control. | Battery monitoring, charging behavior and sleep policy. Standby keeps the CPU and network active. |
 
 ## 🧪 Awaiting real-world tests

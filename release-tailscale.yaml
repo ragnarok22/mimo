@@ -1,0 +1,20 @@
+packages:
+  base: !include factory.yaml
+  tunnel: !include modules/tunnel.yaml
+
+esphome:
+  name: mimo-vpn-usb
+  on_boot:
+    - priority: 185
+      then:
+        - lambda: |-
+            id(portal).apply_profile = [](const auto& profile) {
+              id(vpn).set_auth_key(profile.tailscale_key);
+            };
+
+tailscale:
+  # Supplied by the portal before the station connects.
+  auth_key: ""
+
+captive_portal:
+  profile: tailscale

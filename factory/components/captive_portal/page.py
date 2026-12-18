@@ -6,7 +6,7 @@ from textwrap import indent
 ROOT = Path(__file__).parent
 
 
-def render_page() -> str:
+def render_page(profile="factory") -> str:
     html = (ROOT / "index.html").read_text(encoding="utf-8")
     assets = (
         ('<link rel="stylesheet" href="style.css" />', "style", "style.css"),
@@ -17,4 +17,4 @@ def render_page() -> str:
             raise ValueError(f"Expected exactly one reference to {filename} in the Wi-Fi page")
         content = (ROOT / filename).read_text(encoding="utf-8")
         html = html.replace(reference, f"<{tag}>\n{indent(content, '      ')}    </{tag}>")
-    return html
+    return html.replace("<body>", f'<body data-profile="{profile}">')

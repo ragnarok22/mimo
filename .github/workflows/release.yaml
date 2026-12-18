@@ -1,0 +1,114 @@
+name: Firmware release
+
+on:
+  push:
+    tags: ['**']
+  pull_request:
+    paths:
+      - '.github/workflows/release.yaml'
+      - 'boards/**'
+      - 'factory/**'
+      - 'firmware/**'
+      - 'modules/**'
+      - 'release-*.yaml'
+      - 'factory.yaml'
+      - 'scripts/firmware-release.py'
+      - 'tests/test_firmware_release.py'
+
+permissions:
+  contents: read
+
+env:
+  VERSION: ${{ github.event_name == 'pull_request' && 'pr-check' || github.ref_name }}
+
+jobs:
+  plan:
+    if: github.event_name == 'pull_request' || (github.event.created && !github.event.deleted)
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.list.outputs.matrix }}
+      commit: ${{ steps.list.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s tests -p 'test_firmware_release.py' -v
+      - id: list
+        run: |
+          matrix=$(python3 scripts/firmware-release.py plan -- "$VERSION")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv sync --locked
+      - name: Compile a public image from a clean checkout
+        env:
+          CONFIG: ${{ matrix.config }}
+          ASSET: ${{ matrix.file }}
+        run: |
+          test ! -e secrets.yaml
+          test ! -e .env
+          uv run --locked esphome compile "$CONFIG"
+          python3 scripts/firmware-release.py stage --file "$ASSET" -- "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: usb-${{ matrix.file }}
+          path: .build/release/*.bin
+          if-no-files-found: error
+          retention-days: 3
+
+  verify:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: usb-*
+          merge-multiple: true
+          path: .build/release
+      - run: python3 scripts/firmware-release.py collect -- "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: verified-usb
+          path: .build/release/*
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && !github.event.deleted
+    needs: [plan, verify]
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: verified-usb
+          path: release
+      - name: Publish the verified set for the original tag
+        working-directory: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          COMMIT: ${{ needs.plan.outputs.commit }}
+        run: |
+          sha256sum -c SHA256SUMS
+          ref=$(jq -nr --arg ref "refs/tags/$VERSION" '$ref | @uri')
+          test "$(gh api "repos/$GH_REPO/commits/$ref" --jq .sha)" = "$COMMIT"
+          gh release create --verify-tag --generate-notes --title "$VERSION" \
+            --notes "Merged USB firmware. Choose your board and setup profile. [Installation guide](https://github.com/$GH_REPO/blob/$COMMIT/docs/RELEASES.md)." \
+            -- "$VERSION" ./*.bin SHA256SUMS

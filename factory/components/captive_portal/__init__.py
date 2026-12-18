@@ -1,4 +1,4 @@
-"""Mimo's ESP32-only captive portal. Only the factory profile loads this component."""
+"""Mimo's ESP32-only captive portal. Shared by the credential-free USB profiles."""
 
 import esphome.codegen as cg
 import esphome.config_validation as cv
@@ -12,6 +12,8 @@ AUTO_LOAD = ["web_server_base", "socket"]
 DOMAIN = "captive_portal"
 namespace = cg.esphome_ns.namespace(DOMAIN)
 CaptivePortal = namespace.class_("CaptivePortal", cg.Component)
+Mode = namespace.enum("Mode", is_class=True)
+PROFILES = ("factory", "assist", "tailscale", "hermes")
 
 
 def _sockets(config):
@@ -20,9 +22,12 @@ def _sockets(config):
 
 
 CONFIG_SCHEMA = cv.All(
-    cv.Schema({cv.GenerateID(): cv.declare_id(CaptivePortal)}).extend(
-        cv.COMPONENT_SCHEMA
-    ),
+    cv.Schema(
+        {
+            cv.GenerateID(): cv.declare_id(CaptivePortal),
+            cv.Optional("profile", default="factory"): cv.one_of(*PROFILES),
+        }
+    ).extend(cv.COMPONENT_SCHEMA),
     cv.only_on_esp32,
     _sockets,
 )
@@ -33,4 +38,6 @@ async def to_code(config):
     await cg.register_component(var, config)
     cg.add_define("USE_CAPTIVE_PORTAL")
     wifi.request_wifi_scan_results_lock()
-    cg.add(var.set_page(render_page()))
+    profile = config["profile"]
+    cg.add(var.set_mode(getattr(Mode, profile.capitalize())))
+    cg.add(var.set_page(render_page(profile)))

@@ -96,6 +96,10 @@ For travel, the optional [Tailscale profile](docs/TAILSCALE.md) runs on the ESP3
 | `make format` | Format C++ sources with clang-format |
 | `make clean` | Remove build outputs |
 
+## Firmware releases
+
+[Choose a USB image](docs/RELEASES.md) for your board and profile. A new tag builds factory, Assist, Hermes and Tailscale images on Linux. The public files contain no personal credentials. Set up the selected profile on your phone after flashing.
+
 ## Help and contributions
 
 See [Support](SUPPORT.md) for troubleshooting or [open an issue](https://github.com/ragnarok22/mimo/issues/new/choose) to report a bug or suggest a feature. Report vulnerabilities privately using the [security policy](SECURITY.md).
