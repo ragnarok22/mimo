@@ -1,5 +1,6 @@
 #pragma once
 
+#include "chime.h"
 #include "provider-options.h"
 #include "screen.h"
 #include "voice-driver.h"
@@ -30,10 +31,12 @@ public:
     screen_.redraw();
   }
 
+  TimeTools tools;
+  bool alert_sound() const { return tools.audible(lv_tick_get()) && settings().volume > 0; }
   Zone zone() const { return prefs_.zone; }
   void sync_clock(std::time_t epoch, Clock local) {
-    screen_.sample = {epoch, local};
-    standby.set_time(screen_.sample.at(prefs_.zone));
+    tools.sample = {epoch, local};
+    standby.set_time(tools.sample.at(prefs_.zone));
     if (page() == Page::Clock)
       screen_.redraw();
   }
@@ -44,6 +47,7 @@ public:
   Dial dial() const { return prefs_.dial; }
   void begin(lv_obj_t* stage) {
     prefs_.load();
+    prefs_.load_alarms(tools.plan.alarms);
     assistant_.begin(lv_tick_get(), settings().muted);
     apply();
     auto* surface = screen_.begin(stage);
@@ -168,6 +172,10 @@ public:
   }
 
   void tap() {
+    if (tools.plan.ringing() && !setup_.active()) {
+      tools.dismiss(lv_tick_get());
+      return screen_.redraw();
+    }
     if (screen_.mounted() && !setup_.active())
       dispatch(assistant_.tap(lv_tick_get()));
   }
@@ -179,7 +187,7 @@ public:
     assistant_.activity(now);
     if (screen_.navigation.go(next, now)) {
       if (next == Page::Clock)
-        screen_.clock_editor.draft = prefs_.zone;
+        tools.menu();
       controls_.cancel();
       screen_.redraw();
       prefs_.commit();
@@ -239,7 +247,15 @@ private:
       screen_.refresh_setup(now, setup_.step, setup_input_.holding());
       return;
     }
-    dispatch(assistant_.watch(wake_enabled(), now));
+    if (tools.tick(now, standby)) {
+      controls_.cancel();
+      if (assistant_.active())
+        dispatch(assistant_.tap(now));
+      screen_.redraw();
+    }
+    if (tools.plan.ringing())
+      assistant_.activity(now);
+    dispatch(assistant_.watch(wake_enabled() && !tools.plan.ringing(), now));
     if (sleeping_ != (state() == State::Sleeping)) {
       if (state() == State::Sleeping)
         nav.go(Page::Face, now);
@@ -264,6 +280,10 @@ private:
       return;
     if (setup_.active())
       return execute(setup_input_.handle(*point, setup_, assistant_.online(), on_reset != nullptr));
+    if (tools.plan.ringing()) {
+      tools.alert_input(*point);
+      return screen_.redraw();
+    }
     if (point->phase == Phase::Press && screen_.navigation.sliding())
       return;
     const bool release = point->phase == Phase::Release && controls_.down();
@@ -289,15 +309,14 @@ private:
     case Action::Style:
       return navigate(Page::Style);
     case Action::Info:
+      if (page() == Page::Clock && !tools.back())
+        return screen_.redraw();
       return navigate(Page::Info);
     case Action::Clock:
       return navigate(Page::Clock);
     case Action::Detail:
-      if (page() == Page::Clock && screen_.clock_editor.tap(x, y)) {
-        prefs_.set_zone(screen_.clock_editor.draft);
-        standby.set_time(screen_.sample.at(prefs_.zone));
-        return navigate(Page::Info);
-      }
+      if (page() == Page::Clock)
+        tools.tap(x, y, lv_tick_get(), prefs_, standby);
       break;
     case Action::Metrics:
       return navigate(Page::Metrics);
@@ -370,7 +389,7 @@ private:
   SetupInput setup_input_;
   lv_obj_t* setup_qr_ = nullptr;
   Controls controls_;
-  Screen screen_{prefs_, assistant_, standby, metrics};
+  Screen screen_{prefs_, assistant_, standby, metrics, tools};
   bool sleeping_ = false;
 };
 

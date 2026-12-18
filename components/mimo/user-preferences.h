@@ -4,6 +4,7 @@
 #include "esphome/core/log.h"
 #include "esphome/core/preferences.h"
 #include "provider.h"
+#include "schedule.h"
 #include "settings.h"
 #include "standby.h"
 
@@ -64,6 +65,18 @@ public:
       write(wake_pref_, static_cast<uint8_t>(enabled), "wake preference");
   }
 
+  void load_alarms(AlarmSettings& settings) {
+    alarm_pref_ = record<AlarmSettings>(0x4D494D08);
+    if (!alarm_pref_.load(&settings) || !settings.valid())
+      settings = {};
+    saved_alarms_ = settings;
+  }
+
+  void save_alarms(const AlarmSettings& settings) {
+    if (settings.valid() && settings != saved_alarms_ && write(alarm_pref_, settings, "alarms"))
+      saved_alarms_ = settings;
+  }
+
   void set_zone(Zone value) {
     if (value.valid() && value != zone && write(zone_pref_, value, "time zone"))
       zone = value;
@@ -105,6 +118,8 @@ private:
     return false;
   }
 
+  Record alarm_pref_;
+  AlarmSettings saved_alarms_;
   Record zone_pref_, provider_pref_, settings_pref_, wake_pref_, language_pref_, style_pref_,
       dial_pref_;
   Settings saved_settings_;

@@ -54,9 +54,12 @@ voice_assistant:
 
 # Run-end can precede the last audio samples. Wait for the component to drain.
 interval:
-  - interval: 50ms
+  - interval: 20ms
     then:
       - lambda: |-
           if (mimo::voice_driver.poll(*id(assist))) mimo::app.finished();
-          const bool enable = mimo::app.is_speaking();
+          static mimo::SpeakerChime chime;
+          const bool available = !id(assist).is_running() && mimo::app.alert_sound();
+          const bool ringing = chime.tick(*id(output_speaker), available, lv_tick_get());
+          const bool enable = mimo::app.is_speaking() || ringing;
           if (enable != id(amplifier).state) id(amplifier).control(enable);

@@ -3,11 +3,13 @@
 #include "clock-view.h"
 #include "esphome/core/helpers.h"
 #include "metrics-view.h"
+#include "schedule-view.h"
 #include "settings-view.h"
 #include "setup-view.h"
 #include "standby-view.h"
 #include "style-view.h"
 #include "themes.h"
+#include "time-tools.h"
 #include "user-preferences.h"
 #include <optional>
 
@@ -18,12 +20,10 @@ namespace mimo {
 class Screen {
 public:
   Screen(const UserPreferences& prefs, const Assistant& assistant, Standby& standby,
-         Metrics& metrics)
-      : prefs_(prefs), assistant_(assistant), standby_(standby), metrics_(metrics) {}
+         Metrics& metrics, const TimeTools& tools)
+      : prefs_(prefs), assistant_(assistant), standby_(standby), metrics_(metrics), tools_(tools) {}
 
   Navigation navigation;
-  ClockEditor clock_editor;
-  ClockSample sample;
 
   lv_obj_t* begin(lv_obj_t* stage) {
     animation_.seed(esphome::random_uint32());
@@ -114,6 +114,12 @@ public:
   }
 
   void draw(lv_layer_t* layer, Slider dragging, const DeviceInfo& info) const {
+    const auto accent = lv_color_hsv_to_rgb(prefs_.style.hue(), 55, 100);
+    if (tools_.plan.ringing()) {
+      const Paint p(layer, 0);
+      ScheduleView{p, prefs_.locale, accent}.alert(tools_.plan.current());
+      return;
+    }
     const int offset = navigation.offset();
     if (offset < Navigation::width)
       draw_home(Paint(layer, -offset));
@@ -122,9 +128,12 @@ public:
       if (std::abs(dx) >= Navigation::width)
         continue;
       const Paint p(layer, dx);
-      if (page == Page::Clock)
-        ClockView::draw(p, clock_editor.draft, sample.at(clock_editor.draft), prefs_.locale,
-                        lv_color_hsv_to_rgb(prefs_.style.hue(), 55, 100));
+      if (page == Page::Clock && tools_.editing_zone)
+        ClockView::draw(p, tools_.zone.draft, tools_.sample.at(tools_.zone.draft), prefs_.locale,
+                        accent);
+      else if (page == Page::Clock)
+        ScheduleView{p, prefs_.locale, accent}.draw(tools_.plan, tools_.editor,
+                                                    standby_.clock.valid());
       else if (page == Page::Metrics)
         MetricsView::draw(p, metrics_, prefs_.locale);
       else if (page == Page::Style)
@@ -158,6 +167,7 @@ private:
   const Assistant& assistant_;
   Standby& standby_;
   Metrics& metrics_;
+  const TimeTools& tools_;
   lv_obj_t* surface_ = nullptr;
   Animation animation_;
   float amplitude_ = -1;

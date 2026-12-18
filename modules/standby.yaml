@@ -18,4 +18,4 @@ interval:
   - interval: 1s
     then:
       - lambda: |-
-          mimo::app.standby.set_timer(mimo::Countdown::next(id(assist).get_timers()));
+          mimo::app.tools.remote = mimo::Countdown::next(id(assist).get_timers());

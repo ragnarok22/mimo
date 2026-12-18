@@ -115,11 +115,23 @@ Use the moon in Settings to choose the idle delay, or Never. In **Face & color**
 
 Press **6** in the offline simulator to preview the saved choice. On the board the clock appears once SNTP or a paired Home Assistant provides valid time. The device dims the panel, shifts the clock a few pixels each minute and leaves the CPU and network running. An active voice session never times out to standby.
 
-On the ESP32, the soonest running Assist timer appears with a countdown ring. Paused timers are skipped. Completion shows a visual notice for 12 seconds. This feature provides no audible alarm. The desktop Assist client has no satellite timer feed.
+The countdown ring shows the earliest running timer, including Assist timers on the ESP32. Paused timers are skipped. Assist completion still shows a 12-second visual notice. The desktop Assist client has no satellite timer feed.
+
+### Local timers and alarms
+
+Open **Settings → connection status → Clock**. The controls work in the offline simulator and stay available when a voice provider disconnects.
+
+![Clock menu, countdown and daily alarm in the simulator](../assets/local-schedule.png)
+
+- **Timers** — Choose one of three slots with the arrows. Adjust hours, minutes and seconds with **+** and **−**, then tap **Start**. Pause, resume or cancel each countdown independently. Changing the wall clock leaves the countdown unchanged.
+- **Daily alarms** — Choose one of three slots, set the hour and minute in 24-hour time and tap **Enable** or **Save**. The bottom line shows the saved time. **Disable** also cancels a snooze. Alarms need a synchronized clock and follow the selected time zone. If the clock skips a minute, Mimo does not replay that minute later.
+- **Sound** — Switch between visual alerts and a repeating chime at the configured speaker volume. Microphone mute is independent. Sound stops after one minute. The alert stays visible until you tap **Dismiss** or, for an alarm, **Snooze 5 min**.
+
+An alert interrupts an active voice turn and pauses wake detection until dismissal. Daily alarm settings and the sound preference survive a restart. Active countdowns and snoozes live in memory. Local controls do not modify Assist timers or alarm cards.
 
 ### Time zone
 
-Open **Settings → connection status → Clock**. In automatic mode Mimo follows the computer or the firmware's local time zone. A paired Home Assistant can supply the device zone. To set a fixed offset, use the one-hour and 15-minute buttons, then tap **Save**. Edits start from UTC in automatic mode. For Paramaribo, tap **-1 h** three times for **UTC-03:00**. The back arrow discards changes.
+Open **Settings → connection status → Clock → Time zone**. In automatic mode Mimo follows the computer or the firmware's local time zone. A paired Home Assistant can supply the device zone. To set a fixed offset, use the one-hour and 15-minute buttons, then tap **Save**. Edits start from UTC in automatic mode. For Paramaribo, tap **-1 h** three times for **UTC-03:00**. The back arrow discards changes.
 
 ![Time zone preview in the simulator](../assets/clock-zone.png)
 

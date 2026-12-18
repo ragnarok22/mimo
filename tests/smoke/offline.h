@@ -1,6 +1,7 @@
 #pragma once
 
 #include "scenario.h"
+#include "schedule.h"
 
 namespace mimo::smoke {
 
@@ -19,10 +20,13 @@ inline void offline(Scenario& s) {
   s.capture("info");
   s.tap(308, 112);
   s.page(Page::Clock);
+  s.tap(233, 143);
   for (int i = 0; i < 3; ++i)
     s.tap(104, 240);
   s.capture("clock-zone");
   s.tap(233, 370);
+  schedule(s);
+  s.tap(122, 65);
   s.page(Page::Info);
   s.then([] { check(app.zone().quarters == -12, "save UTC-03:00"); });
   s.drag(90, 360, 233);
@@ -119,7 +123,7 @@ inline void offline(Scenario& s) {
   s.then([] {
     check(app.dial() == Dial::Analog, "toggle standby");
     app.standby.cards("07:30", "", "", lv_tick_get());
-    app.standby.set_timer({81, 125, 1});
+    app.tools.remote = {81, 125, 1};
     app.preview(State::Sleeping);
   });
   s.until([] { return app.standby.mix == 1 && !voice.running(); }, "sleep to analog clock");
