@@ -89,8 +89,7 @@ inline void offline(Scenario& s) {
   s.then([] { check(app.language() == Language::Spanish, "change display language"); });
   s.capture("settings-es");
   s.then([] {
-    app.enable_wake_control(false);
-    app.provider = "Home Assistant";
+    app.use_provider({ProviderId::Assist, true});
     app.set_tailnet_ip("100.100.20.42");
     app.navigate(Page::Info);
   });

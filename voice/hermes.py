@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 import aiohttp
 from yarl import URL
 
+from .provider import Profile, ProviderId, VoiceProvider
 from .transport import MAX_AUDIO, VoiceError
 
 LOG = logging.getLogger("mimo")
@@ -239,17 +240,14 @@ class HermesAPI:
         return data
 
 
-class Hermes:
-    """Same launcher lifecycle and three-byte wire protocol as Assist."""
+class Hermes(VoiceProvider):
+    profile = Profile(ProviderId.HERMES)
 
     def __init__(self, config, audio, emit, *, recorder=capture):
+        super().__init__(audio, emit)
         self.api = HermesAPI(config)
-        self.audio = audio
-        self.emit = emit
         self.recorder = recorder
         self.online = False
-        self.task = None
-        self.active = None
 
     async def connect(self):
         reported_failure = False
@@ -274,38 +272,14 @@ class Hermes:
                     LOG.info("Hermes %s.", "connected" if online else "disconnected")
             await asyncio.sleep(5)
 
-    async def stop(self):
-        self.active = None  # Retire before cancelling; reject queued audio callbacks.
-        if self.task is not None:
-            task, self.task = self.task, None
-            task.cancel()
-            await asyncio.gather(task, return_exceptions=True)
+    @property
+    def ready(self):
+        return self.online
 
-    async def controls(self, reader):
-        try:
-            while True:
-                try:
-                    op, turn, value = await reader.readexactly(3)
-                except (asyncio.IncompleteReadError, ConnectionError):
-                    return
-                if op == ord("S"):
-                    await self.stop()
-                    if not self.online:
-                        self.emit("-")
-                        continue
-                    self.audio.volume(min(value, 100))
-                    token = object()
-                    self.active = (turn, token)
-                    self.task = asyncio.create_task(self._turn(turn, token))
-                elif op == ord("X") and self.active and self.active[0] == turn:
-                    await self.stop()
-                elif op == ord("V"):
-                    self.audio.volume(min(value, 100))
-                elif op == ord("W"):
-                    # No wake-word support; never open the microphone for Watch.
-                    self.emit("E", turn)
-        finally:
-            await self.stop()
+    def begin(self, turn, watch):
+        token = object()
+        self.active = (turn, token)
+        return self._turn(turn, token)
 
     async def _turn(self, turn, token):
         def send(op, value=0):

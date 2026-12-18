@@ -11,7 +11,7 @@ namespace mimo {
 
 // Only a desktop voice launcher supplies this private socket. Each frame has three bytes:
 // operation, turn number, value. The UI never receives credentials or raw audio.
-class AssistBridge {
+class VoiceBridge {
 public:
   bool attach() {
     const char* value = std::getenv("MIMO_VOICE_FD");
@@ -23,14 +23,11 @@ public:
     setsockopt(fd_, SOL_SOCKET, SO_NOSIGPIPE, &yes, sizeof(yes));
 #endif
     const char* provider = std::getenv("MIMO_VOICE_PROVIDER");
-    hermes_ = provider && std::string_view(provider) == "hermes";
-    app.provider = hermes_ ? "Hermes" : "Home Assistant Assist";
-    if (!hermes_)
-      app.enable_wake_control(false);
+    const char* wake = std::getenv("MIMO_VOICE_WAKE");
+    app.use_provider({static_cast<ProviderId>(provider ? std::atoi(provider) : 0),
+                      wake && std::string_view(wake) == "1"});
     return true;
   }
-
-  bool is_hermes() const { return hermes_; }
 
   void command(Command cmd) {
     if (cmd == Command::Stop) {
@@ -115,13 +112,12 @@ private:
     }
   }
 
-  bool hermes_ = false;
   int fd_ = -1;
   uint8_t turn_ = 0;
   uint8_t frame_[3]{};
   size_t used_ = 0;
 };
 
-inline AssistBridge assist_bridge;
+inline VoiceBridge voice_bridge;
 
 } // namespace mimo

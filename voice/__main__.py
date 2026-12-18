@@ -118,7 +118,8 @@ async def launch(program, config, audio, *, provider=Assist):
                     if not k.startswith("HERMES_") and k != "HA_TOKEN"
                 },
                 "MIMO_VOICE_FD": str(child.fileno()),
-                "MIMO_VOICE_PROVIDER": "hermes" if provider is Hermes else "assist",
+                "MIMO_VOICE_PROVIDER": str(int(provider.profile.id)),
+                "MIMO_VOICE_WAKE": str(int(provider.profile.wake)),
             },
             pass_fds=(child.fileno(),),
         )

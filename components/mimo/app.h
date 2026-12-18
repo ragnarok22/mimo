@@ -1,5 +1,6 @@
 #pragma once
 
+#include "provider.h"
 #include "screen.h"
 #include "voice-driver.h"
 #include <string>
@@ -16,7 +17,12 @@ public:
   void (*on_command)(Command) = nullptr;
   void (*on_settings)(const Settings&, bool) = nullptr;
   const char* device = "Waveshare 1.75C";
-  const char* provider = "Home Assistant";
+  VoiceProfile provider() const { return provider_; }
+  void use_provider(VoiceProfile profile, bool persist_wake = false) {
+    provider_ = profile;
+    prefs_.configure_wake(profile.wake, persist_wake);
+    screen_.redraw();
+  }
 
   Standby standby;
   Metrics metrics;
@@ -82,7 +88,6 @@ public:
     dispatch(assistant_.connect(online, lv_tick_get()));
     screen_.redraw();
   }
-  void enable_wake_control(bool persist) { prefs_.enable_wake_control(persist); }
   bool watching() const { return assistant_.watching(); }
   bool wake_enabled() const { return prefs_.wake_enabled; }
   void toggle_wake() {
@@ -112,7 +117,7 @@ public:
       metrics.fail();
     if (watching()) {
       set_wake(false);
-      ESP_LOGW("mimo", "Wake word disabled. Check the Assist pipeline.");
+      ESP_LOGW("mimo", "Wake word disabled. Check the voice provider.");
       return;
     }
     assistant_.progress(State::Error, lv_tick_get());
@@ -207,9 +212,9 @@ private:
       if (setup_.active())
         SetupView::draw(Paint(layer, 0), setup_, setup_input_, lv_tick_get(), prefs_.locale);
       else
-        screen_.draw(
-            layer, controls_.dragging(),
-            {device_label(), provider, on_reset != nullptr, prefs_.wake_available, wake_enabled()});
+        screen_.draw(layer, controls_.dragging(),
+                     {device_label(), provider_.label(), on_reset != nullptr, prefs_.wake_available,
+                      wake_enabled()});
       return;
     }
     const auto point = Screen::pointer(event);
@@ -288,6 +293,7 @@ private:
     screen_.redraw();
   }
 
+  VoiceProfile provider_;
   std::string network_detail_;
   UserPreferences prefs_;
   Assistant assistant_;

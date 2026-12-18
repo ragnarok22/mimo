@@ -41,8 +41,8 @@ struct SettingsView {
                wake_enabled ? t("Wake word on", "Activación por voz (sí)")
                             : t("Wake word off", "Activación por voz (no)"),
                wake_enabled ? cyan : white);
-        p.text(46, 301, 374, t("Sends mic audio to HA", "Envía audio a Home Assistant"), muted,
-               small);
+        p.text(46, 301, 374, t("Streams mic audio while waiting", "Envía audio mientras espera"),
+               muted, small);
       }
       p.pill(233, 366, 172, 56, surface);
       p.text(147, 366, 172, can_reset ? t("Reset", "Restablecer") : t("Back", "Volver"),

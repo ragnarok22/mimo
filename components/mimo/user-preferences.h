@@ -39,10 +39,11 @@ public:
   }
 
   // Called before load() by the device and after load() by desktop voice.
-  void enable_wake_control(bool persist) {
-    wake_available = true;
-    persist_wake_ = persist;
-    if (persist) {
+  void configure_wake(bool available, bool persist) {
+    wake_available = available;
+    wake_enabled = false;
+    persist_wake_ = available && persist;
+    if (persist_wake_) {
       wake_pref_ = record<uint8_t>(0x4D494D02);
       uint8_t value = 0;
       wake_enabled = wake_pref_.load(&value) && value == 1;
