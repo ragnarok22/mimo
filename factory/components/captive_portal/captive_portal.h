@@ -4,6 +4,7 @@
 #include "esphome/components/web_server_base/web_server_base.h"
 #include "esphome/core/component.h"
 #include "mimo/setup-wifi.h"
+#include "profile.h"
 #include <atomic>
 #include <string>
 
@@ -16,6 +17,9 @@ public:
   CaptivePortal();
   void set_page(const char* page) { page_ = page; }
   void setup() override;
+  void set_mode(Mode mode) { mode_ = mode; }
+  void (*apply_profile)(const Profile&) = nullptr;
+  bool restore_profile();
   float get_setup_priority() const override { return setup_priority::WIFI + 1.0f; }
   bool enable_wifi(bool paired, mimo::SetupWifi& setup);
   void start();
@@ -34,6 +38,8 @@ private:
   web_server_base::CaptiveDNS dns_;
   const char* page_{nullptr};
   std::atomic<bool> active_{false}, pending_{false}, retry_{false};
+  Mode mode_ = Mode::Factory;
+  Profile profile_{};
   std::string candidate_;
 };
 

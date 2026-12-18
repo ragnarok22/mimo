@@ -1,0 +1,36 @@
+packages:
+  device: !include modules/device-base.yaml
+  setup: !include modules/qr.yaml
+  voice: !include modules/hermes.yaml
+
+esphome:
+  name: mimo-hermes-usb
+  friendly_name: Mimo
+  name_add_mac_suffix: true
+  on_boot:
+    - priority: 180
+      then:
+        - lambda: |-
+            mimo::app.on_reset = []() { id(erase_device).press(); };
+            mimo::app.on_restart = []() { App.safe_reboot(); };
+            id(portal).apply_profile = [](const auto& profile) {
+              id(hermes_voice).use_profile(profile.chat_url, profile.chat_key, profile.audio_url,
+                                          profile.audio_key, profile.model);
+            };
+            const bool paired = id(radio).has_sta() && id(portal).restore_profile();
+            if (!paired) mimo::app.setup_start(id(setup_qr));
+            if (!id(portal).enable_wifi(paired, mimo::app.setup_wifi())) {
+              mimo::app.setup_start(id(setup_qr));
+              mimo::app.setup_expired();
+            }
+
+mimo_hermes:
+  from_setup: true
+
+captive_portal:
+  profile: hermes
+
+esp32:
+  framework:
+    sdkconfig_options:
+      CONFIG_HTTPD_MAX_REQ_HDR_LEN: "4096"

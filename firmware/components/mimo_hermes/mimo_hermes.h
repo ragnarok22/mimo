@@ -11,6 +11,13 @@ namespace esphome::mimo_hermes {
 
 class Hermes : public Component {
 public:
+  // The portal owns these strings for the lifetime of the image. Configure
+  // before enabling Wi-Fi, while the worker is waiting for its first job.
+  void use_profile(const char* chat, const char* chat_key, const char* audio, const char* audio_key,
+                   const char* model) {
+    protocol_ = {{chat, chat_key}, {audio, audio_key}, model};
+  }
+
   Hermes(microphone::Microphone* mic, speaker::Speaker* speaker, const char* chat_url,
          const char* chat_key, const char* audio_url, const char* audio_key, const char* model,
          unsigned threshold, unsigned silence)

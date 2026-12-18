@@ -1,0 +1,13 @@
+{
+  "waveshare-175c": {
+    "chip_id": 9,
+    "flash_mb": 32,
+    "app_offset": 65536,
+    "profiles": {
+      "factory": ["factory.yaml", "mimo-voice"],
+      "assist": ["release-assist.yaml", "mimo-assist"],
+      "hermes": ["release-hermes.yaml", "mimo-hermes-usb"],
+      "tailscale": ["release-tailscale.yaml", "mimo-vpn-usb"]
+    }
+  }
+}

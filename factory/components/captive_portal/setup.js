@@ -1,6 +1,44 @@
 const $ = (id) => document.getElementById(id);
+const profile = document.body.dataset.profile || "factory";
+const credentials = profile === "hermes"
+  ? ["chat_url", "chat_key", "audio_url", "audio_key", "model"]
+  : profile === "tailscale" ? ["api_key", "tailscale_key"] : profile === "assist" ? ["api_key"] : [];
+
+for (const name of credentials) {
+  const label = document.createElement("label");
+  label.htmlFor = name;
+  label.id = name + "_label";
+  const field = document.createElement("div");
+  field.className = "field";
+  const input = document.createElement("input");
+  input.id = name;
+  input.required = true;
+  input.autocomplete = "off";
+  input.autocapitalize = "none";
+  input.spellcheck = false;
+  input.type = name.endsWith("_key") ? "password" : name.endsWith("_url") ? "url" : "text";
+  input.maxLength = { api_key: 44, model: 128, tailscale_key: 256 }[name] || (input.type === "url" ? 256 : 512);
+  if (input.type === "url") {
+    input.placeholder = "https://…/v1";
+    input.pattern = "https://.+/v1";
+  }
+  if (name === "model") input.value = "hermes-agent";
+  if (name === "api_key") input.placeholder = "Base64 · 32 bytes";
+  field.append(input);
+  $("profile").append(label, field);
+}
+
 const strings = {
   en: {
+    api_key: "ESPHome encryption key (save for pairing)",
+    tailscale_key: "Single-use Tailscale auth key",
+    chat_url: "Hermes chat URL",
+    chat_key: "Hermes chat key",
+    audio_url: "Hermes Audio API URL",
+    audio_key: "Hermes audio key",
+    model: "Hermes model",
+    profileError: "Check the credentials, URLs and Wi-Fi details.",
+    hermesNext: "Wait for Mimo to sync the clock and connect to Hermes.",
     hello: "Hi, I’m Mimo",
     intro: "Choose the 2.4 GHz Wi-Fi network for Mimo.",
     netLabel: "Your Wi-Fi",
@@ -29,6 +67,15 @@ const strings = {
     invalid: "Use a network name up to 32 bytes and a password of 8 to 63 bytes.",
   },
   es: {
+    api_key: "Clave de ESPHome (guárdala para vincular)",
+    tailscale_key: "Clave de Tailscale de un solo uso",
+    chat_url: "URL del chat de Hermes",
+    chat_key: "Clave del chat de Hermes",
+    audio_url: "URL del servicio de audio de Hermes",
+    audio_key: "Clave de audio de Hermes",
+    model: "Modelo de Hermes",
+    profileError: "Revisa las claves, las URL y los datos de Wi-Fi.",
+    hermesNext: "Espera a que Mimo sincronice el reloj y se conecte a Hermes.",
     hello: "Hola, soy Mimo",
     intro: "Elige la red Wi-Fi de 2,4 GHz para Mimo.",
     netLabel: "Tu red Wi-Fi",
@@ -71,6 +118,7 @@ const headers = { "X-Mimo-Setup": "1" };
 const mock = (key) => fetch("/" + key, { method: "POST", headers });
 function render() {
   document.documentElement.lang = lang;
+  for (const name of credentials) put(name + "_label", t(name));
   put("language", lang === "es" ? "English" : "Español");
   for (const id of ["hello", "intro", "netLabel", "passwordLabel", "connect", "note", "demo"]) put(id, t(id));
   put("manualToggle", t(manual ? "list" : "other"));
@@ -90,7 +138,7 @@ function render() {
   $("hello").hidden = $("intro").hidden = phase !== "form";
   $("connect").disabled = !loaded || !(manual ? $("manual").value : selected);
   put("nextTitle", t(phase === "ready" ? "ready" : phase === "joining" ? "joining" : "handoff"));
-  put("nextText", t(phase === "ready" ? "ask" : preview ? "choose" : "after"));
+  put("nextText", t(phase === "ready" ? "ask" : preview ? "choose" : profile === "hermes" ? "hermesNext" : "after"));
   $("device").hidden = phase === "ready";
   $("previewTap").hidden = !preview || phase === "joining";
   $("previewHermes").hidden = !preview || phase !== "handoff";
@@ -211,18 +259,21 @@ $("form").onsubmit = async (event) => {
       render();
       return;
     }
+    const body = new URLSearchParams({ ssid, password });
+    for (const name of credentials) body.set(name, $(name).value);
     const reply = await fetch("/join", {
       method: "POST",
       headers,
-      body: new URLSearchParams({ ssid, password }),
+      body,
     });
     if (!reply.ok) {
-      errorKey = "bad";
+      errorKey = credentials.length ? "profileError" : "bad";
       phase = "form";
       render();
       return;
     }
     $("password").value = "";
+    for (const name of credentials) if (name.endsWith("_key")) $(name).value = "";
     timer = setTimeout(load, 1600);
   } catch {
     phase = "handoff";

@@ -2,18 +2,13 @@ esphome:
   name: mimo-hermes
   friendly_name: Mimo Hermes
 
-substitutions:
-  hermes_model: hermes-agent
-  hermes_speech_threshold: "400"
-  hermes_silence_ms: "700"
-
 packages:
   device: !include modules/device-base.yaml
   network: !include modules/network.yaml
   voice: !include modules/hermes.yaml
 
-esp32:
-  framework:
-    sdkconfig_options:
-      CONFIG_MBEDTLS_HAVE_TIME: "y"
-      CONFIG_MBEDTLS_HAVE_TIME_DATE: "y"
+mimo_hermes:
+  chat_url: !secret hermes_chat_url
+  audio_url: !secret hermes_audio_url
+  chat_key: !secret hermes_chat_key
+  audio_key: !secret hermes_audio_key

@@ -70,7 +70,7 @@ public:
   void setup_start(lv_obj_t* qr, ProviderOptions options = {}, bool demo = false) {
     setup_.profiles = options;
     setup_.demo = demo;
-    setup_.selected = ProviderId::Offline;
+    setup_.selected = options.available ? ProviderId::Offline : provider_.id;
     options_ = options;
     screen_.navigation = {};
     setup_qr_ = qr;
